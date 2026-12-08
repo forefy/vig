@@ -202,7 +202,7 @@ export function Prose({ text, className, bullets, patches, links, figure }: { te
         if (b.lines.every((l) => /^- /.test(l))) {
           return (
             <ul key={i} className="flex flex-col gap-1.5 pl-4">
-              {b.lines.map((l, j) => <li key={j} className="list-disc marker:text-muted-foreground">{inline(l.slice(2), `${i}-${j}`, links)}</li>)}
+              {b.lines.map((l, j) => <li key={j} className="list-disc text-foreground/70 marker:text-muted-foreground">{inline(l.slice(2), `${i}-${j}`, links)}</li>)}
             </ul>
           )
         }
