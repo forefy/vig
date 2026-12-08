@@ -80,3 +80,9 @@ export function useReportView(report: Report | undefined): { all: Finding[]; sho
   const all = report?.document.findings ?? []
   return { all, shown: inView(all, chainWords(report?.adapter), query), filtered: query.items.length > 0 }
 }
+
+// A trace is pinned to an address like https://host, which is no file name:
+// the scheme goes and anything a file system may refuse becomes a dash.
+export function fileStem(repo: string): string {
+  return repo.replace(/^[a-z]+:\/\//i, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'report'
+}

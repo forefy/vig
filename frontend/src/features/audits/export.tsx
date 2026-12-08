@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { StateBadge } from '@/components/primitives'
 import { cn } from '@/lib/utils'
+import { fileStem } from './view'
 import type { components } from '@/api/client'
 
 type Finding = components['schemas']['Finding']
@@ -25,6 +26,8 @@ const parts: { key: string; word: string }[] = [
   { key: 'closed_leads', word: 'closed leads' },
   { key: 'asked', word: 'scope items' },
 ]
+
+type Kind = 'json' | 'pdf' | 'html'
 
 // What an export reaches: the owner's report by audit id, a public one by
 // its slug.
@@ -61,8 +64,9 @@ function savePrefs(p: Prefs) {
   }
 }
 
-// The report leaves the page as a file: the findings document as JSON, or
-// on paper as a PDF the server draws from that same document. What goes
+// The report leaves the page as a file: the findings document as JSON, on
+// paper as a PDF the server draws from that same document, or as one HTML
+// file that carries the page's own read view and opens from disk. What goes
 // is chosen first: every finding or the ones the query keeps on screen,
 // with the archived ones only when asked for.
 export function ExportDialog({ target, repo, components, all, shown, filtered }: { target: ExportTarget; repo: string; components: number; all: Finding[]; shown: Finding[]; filtered: boolean }) {
@@ -87,18 +91,18 @@ export function ExportDialog({ target, repo, components, all, shown, filtered }:
   const setRenumber = (renumber: boolean) => update({ renumber })
   const setFullScope = (fullScope: boolean) => update({ fullScope })
   const toggle = (key: string) => update({ without: without.has(key) ? prefs.without.filter((k) => k !== key) : [...prefs.without, key] })
-  const [busy, setBusy] = useState<'json' | 'pdf' | null>(null)
+  const [busy, setBusy] = useState<Kind | null>(null)
   const live = all.filter((f) => f.status !== 'archived')
   const archived = all.filter((f) => f.status === 'archived')
   const base = scope === 'view' ? shown : live
   const picked = [...base, ...(withArchived ? archived : [])].map((f) => f.ordinal).sort((a, b) => a - b)
 
-  const run = async (kind: 'json' | 'pdf') => {
+  const run = async (kind: Kind) => {
     setBusy(kind)
     try {
       const blob = await fetchExport(target, kind, picked.join(','), [...without].join(','), renumber, prefs.fullScope && components > 4)
       if (!blob) return toast.error('Export failed')
-      save(blob, `${repo.replace('/', '-')}-findings.${kind}`)
+      save(blob, `${fileStem(repo)}-findings.${kind}`)
       setOpen(false)
     } finally {
       setBusy(null)
@@ -149,11 +153,14 @@ export function ExportDialog({ target, repo, components, all, shown, filtered }:
               ))}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StateBadge state={picked.length ? 'neutral' : 'warn'}>{picked.length} findings</StateBadge>
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex flex-wrap justify-end gap-2">
               <Button size="sm" variant="outline" disabled={!picked.length || !!busy} onClick={() => void run('json')}>
                 <Download className="size-4" /> JSON
+              </Button>
+              <Button size="sm" variant="outline" disabled={!picked.length || !!busy} onClick={() => void run('html')}>
+                <Download className="size-4" /> HTML
               </Button>
               <Button size="sm" disabled={!picked.length || !!busy} onClick={() => void run('pdf')}>
                 <Download className="size-4" /> PDF
@@ -179,8 +186,15 @@ function Pick({ on, onClick, children, small }: { on: boolean; onClick: () => vo
   )
 }
 
-async function fetchExport(target: ExportTarget, kind: 'json' | 'pdf', findings: string, without: string, renumber: boolean, fullScope: boolean): Promise<Blob | null> {
+async function fetchExport(target: ExportTarget, kind: Kind, findings: string, without: string, renumber: boolean, fullScope: boolean): Promise<Blob | null> {
   const query = { findings, without, renumber, full_scope: fullScope }
+  if (kind === 'html') {
+    const res =
+      'id' in target
+        ? await api.GET('/v1/audits/{id}/report.html', { params: { path: { id: target.id }, query }, parseAs: 'blob' })
+        : await api.GET('/v1/reports/{slug}/report.html', { params: { path: { slug: target.slug }, query }, parseAs: 'blob' })
+    return res.data ?? null
+  }
   if (kind === 'pdf') {
     const res =
       'id' in target

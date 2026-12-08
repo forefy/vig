@@ -653,6 +653,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audits/{id}/report.html": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The report as one self-contained HTML file */
+        get: operations["exportReportHTML"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/audits/{id}/report.json": {
         parameters: {
             query?: never;
@@ -1602,6 +1619,23 @@ export interface paths {
         };
         /** Published report */
         get: operations["getPublishedReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{slug}/report.html": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published report as one self-contained HTML file */
+        get: operations["getPublishedReportHTML"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5826,6 +5860,48 @@ export interface operations {
             };
         };
     };
+    exportReportHTML: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated ordinals to keep; absent keeps every finding */
+                findings?: string;
+                /** @description Comma-separated parts to leave out: methods, scope, ruled_out, history, code, attachments, references, known */
+                without?: string;
+                /** @description Number the exported findings 1 upward in reading order (by severity) instead of keeping the report's ordinals */
+                renumber?: boolean;
+                /** @description Print every pinned component on the cover; otherwise the three with the most findings and a count of the others */
+                full_scope?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report as one self-contained HTML file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     exportReport: {
         parameters: {
             query?: {
@@ -7782,6 +7858,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    getPublishedReportHTML: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated ordinals to keep; absent keeps every finding */
+                findings?: string;
+                /** @description Comma-separated parts to leave out: methods, scope, ruled_out, history, code, attachments, references, known */
+                without?: string;
+                /** @description Number the exported findings 1 upward in reading order (by severity) instead of keeping the report's ordinals */
+                renumber?: boolean;
+                /** @description Print every pinned component on the cover; otherwise the three with the most findings and a count of the others */
+                full_scope?: boolean;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report as one self-contained HTML file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
                 };
             };
             /** @description Error */
