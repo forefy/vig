@@ -9,7 +9,11 @@ type Evidence = components['schemas']['Evidence']
 // How a report was produced, in the same shape as scope: what looked, and
 // what it ran. The campaign's numbers live on the tool rather than on the
 // page - they are detail for whoever asks, not a headline.
+// A long tool list opens on its first few, with the rest one click away.
+const TOOLS_SHOWN = 4
+
 export function MethodsStrip({ methods }: { methods: Methods | null | undefined }) {
+  const [open, setOpen] = useState(false)
   if (!methods) return null
   const fz = methods.fuzzing
   const agents = [methods.static && 'static', methods.bytecode && 'bytecode', methods.onchain && 'on-chain', methods.live && 'live'].filter(Boolean) as string[]
@@ -38,7 +42,7 @@ export function MethodsStrip({ methods }: { methods: Methods | null | undefined 
       {tools.length > 0 && (
         <FactRow kind="tools">
           <ul className="flex flex-col gap-1.5">
-            {tools.map((t) => (
+            {(open ? tools : tools.slice(0, TOOLS_SHOWN)).map((t) => (
               <li key={t.name} className="grid grid-cols-[1rem_minmax(0,14rem)_minmax(0,1fr)] items-baseline gap-x-2.5 text-[12.5px] max-sm:grid-cols-[1rem_minmax(0,1fr)]">
                 <ToolIcon url={t.url ?? undefined} />
                 {t.url ? (
@@ -50,6 +54,11 @@ export function MethodsStrip({ methods }: { methods: Methods | null | undefined 
               </li>
             ))}
           </ul>
+          {tools.length > TOOLS_SHOWN && (
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-2 font-mono text-[11.5px] text-muted-foreground underline decoration-border underline-offset-2 hover:text-foreground">
+              {open ? 'show less' : `show ${tools.length - TOOLS_SHOWN} more`}
+            </button>
+          )}
         </FactRow>
       )}
     </FactGroup>
