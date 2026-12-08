@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, Flag, Route, Zap } from 'lucide-react'
 import { CodeSnippet } from './CodeSnippet'
 import { Copy } from './Copy'
-import { Prose, type LinkTarget } from './Prose'
+import { Prose, figuresIn, type LinkTarget } from './Prose'
 import { VisualFigure, VisualMark } from './Visual'
 import { cn } from '@/lib/utils'
 import { placeOf } from '@/lib/web'
@@ -30,7 +30,8 @@ type Step =
 // number, `impact`. `open` is the key to open on, `onOpen` hears each switch.
 const stepKey = (st: Step) => (st.kind === 'code' ? String(st.n) : st.kind)
 
-export function FindingCode({ finding, visualSrc, pin, links, open, onOpen, id }: { finding: Finding; visualSrc?: (id: string) => string; pin?: { repo: string; commit: string }; links?: LinkTarget[]; open?: string; onOpen?: (key: string) => void; id?: string }) {
+export function FindingCode({ finding, visualSrc, pin, links, open, onOpen, id, words }: { finding: Finding; visualSrc?: (id: string) => string; pin?: { repo: string; commit: string }; links?: LinkTarget[]; open?: string; onOpen?: (key: string) => void; id?: string; words?: { use: string; expected: string; impact: string } }) {
+  const w = words ?? { use: 'normal use', expected: 'expected', impact: 'impact' }
   const sites: Site[] = (finding.sites ?? []).length > 0
     ? (finding.sites ?? [])
     : [{ location: finding.location, snippet: finding.snippet ?? undefined }]
@@ -48,7 +49,14 @@ export function FindingCode({ finding, visualSrc, pin, links, open, onOpen, id }
   const last = steps.length - 1
   // The finding's own attachments belong to the end of the chain: the
   // impact item when there is one, the last code step otherwise.
-  const own = visualSrc ? (finding.visuals ?? []) : []
+  // One the prose places as a figure is shown there and not again here.
+  const shown = (finding.visuals ?? []).filter((v) => v.role !== 'proof')
+  const placed = new Set([finding.description, finding.normal_use, finding.expected, finding.impact].flatMap(figuresIn))
+  const figure = (n: number) => {
+    const v = shown[n - 1]
+    return v && visualSrc ? <VisualFigure visual={v} src={visualSrc(v.id)} /> : null
+  }
+  const own = visualSrc ? (finding.visuals ?? []).filter((v) => !placed.has(shown.indexOf(v) + 1)) : []
   const showOwn = own.length > 0 && Math.min(active, last) === last
   return (
     <div id={id} className="flex scroll-mt-6 flex-col gap-2">
@@ -58,7 +66,7 @@ export function FindingCode({ finding, visualSrc, pin, links, open, onOpen, id }
             // The step's words: its note, else its place. The open tab
             // shows all of them, wrapping; the others are cut to a width
             // and carry the whole text on hover.
-            const label = st.kind === 'code' ? st.site.note || placeOf(st.site.location).url || `${base(st.site.location.file)}:${st.site.location.line_start}` : st.kind === 'use' ? 'normal use' : st.kind
+            const label = st.kind === 'code' ? st.site.note || placeOf(st.site.location).url || `${base(st.site.location.file)}:${st.site.location.line_start}` : st.kind === 'use' ? w.use : st.kind === 'expected' ? w.expected : w.impact
             const caption = st.kind === 'code' ? st.site.visuals?.[0]?.caption : undefined
             return (
             <span key={i} className="flex items-center gap-1">
@@ -103,14 +111,14 @@ export function FindingCode({ finding, visualSrc, pin, links, open, onOpen, id }
       >
         {step.kind === 'use' && (
           <>
-            <span className="label-caps text-muted-foreground">normal use</span>
-            <Prose text={step.text} links={links} />
+            <span className="label-caps text-muted-foreground">{w.use}</span>
+            <Prose text={step.text} links={links} figure={figure} />
           </>
         )}
         {step.kind === 'expected' && (
           <>
-            <span className="label-caps text-ok">expected</span>
-            <Prose text={step.text} links={links} />
+            <span className="label-caps text-ok">{w.expected}</span>
+            <Prose text={step.text} links={links} figure={figure} />
           </>
         )}
         {step.kind === 'code' && (
@@ -121,6 +129,7 @@ export function FindingCode({ finding, visualSrc, pin, links, open, onOpen, id }
               )}
               {/* The location opens the exact lines in the repo at the
                   pinned commit, like the known strip's references. */}
+              {step.site.location.chain && <span className="rounded-sm border border-border px-1.5 font-mono text-[11px] text-muted-foreground">{step.site.location.chain}</span>}
               {(() => {
                 const loc = step.site.location
                 // A webapp location is the live endpoint itself, not repo
@@ -153,8 +162,8 @@ export function FindingCode({ finding, visualSrc, pin, links, open, onOpen, id }
         )}
         {step.kind === 'impact' && (
           <>
-            <span className="label-caps text-bad">impact</span>
-            <Prose text={step.text} links={links} />
+            <span className="label-caps text-bad">{w.impact}</span>
+            <Prose text={step.text} links={links} figure={figure} />
           </>
         )}
         {showOwn && visualSrc && (

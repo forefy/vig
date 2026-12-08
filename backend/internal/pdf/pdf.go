@@ -467,6 +467,7 @@ type proseOpt struct {
 
 // prose sets finding prose: paragraphs, bullets and fences, in order.
 func (d *doc) prose(text string, o proseOpt) {
+	text = core.StripFigures(text)
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return
@@ -642,6 +643,7 @@ func (d *doc) codeHeight(lines []string, indent float64, numbered bool) float64 
 // mono spans measured as if they were not. Enough to keep a section with
 // the picture that follows it.
 func (d *doc) proseHeight(text string, indent float64) float64 {
+	text = core.StripFigures(text)
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return 0

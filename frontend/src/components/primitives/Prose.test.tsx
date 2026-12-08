@@ -27,3 +27,10 @@ describe('Prose links', () => {
     expect(r.container.querySelector('code')?.textContent).toBe('[[Arbitrary CPI target]]')
   })
 })
+
+describe('figures', () => {
+  it('reads the lines that place an attachment', async () => {
+    const { figuresIn } = await import('./Prose')
+    expect(figuresIn('a\n\n![2]\n\nb ![1] inline\n  ![3] ')).toEqual([2, 3])
+  })
+})

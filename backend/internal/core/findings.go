@@ -195,7 +195,8 @@ type Location struct {
 	ProgramID   string `json:"program_id,omitempty"`
 	Package     string `json:"package,omitempty" doc:"The program or crate in the repository this location belongs to"`
 	Instruction string `json:"instruction,omitempty"`
-	URL         string `json:"url,omitempty" format:"uri" doc:"For webapp targets, the live endpoint the finding is about"`
+	URL         string `json:"url,omitempty" format:"uri" doc:"For webapp targets, the live endpoint the finding is about; for a trace, the explorer page of the transaction or address"`
+	Chain       string `json:"chain,omitempty" maxLength:"40" doc:"For a trace, the chain the transaction or address at url is on, in lower case: solana, arbitrum, bitcoin. Set on a location, it makes the finding a trace: its checklist is the trace's and its steps carry the chain"`
 }
 
 // Snippet is the code a finding points at, captured from the pinned commit
@@ -260,7 +261,7 @@ const (
 // Site is one more place a finding points at, with its own code.
 type Site struct {
 	Location Location `json:"location"`
-	Note     string   `json:"note,omitempty" maxLength:"80" doc:"A few words for the tab: what happens at this site"`
+	Note     string   `json:"note,omitempty" maxLength:"140" doc:"One line for the tab: what happens at this site"`
 	Snippet  *Snippet `json:"snippet,omitempty"`
 	Visuals  []Visual `json:"visuals,omitempty" maxItems:"1" doc:"At most one attachment for this step, shown under its code: a capture, a recording or a file, served from the stored bytes by id"`
 }
@@ -732,6 +733,7 @@ func (d *FindingsDocument) Validate() error {
 				errs = append(errs, fmt.Sprintf("findings[%d].evidence.kind %q is not static, fuzz, onchain, bytecode or live", i, f.Evidence.Kind))
 			}
 		}
+		errs = append(errs, d.Findings[i].figureErrors(i)...)
 		for j := range f.Visuals {
 			if err := f.Visuals[j].Normalize(); err != nil {
 				errs = append(errs, fmt.Sprintf("findings[%d].visuals[%d]: %v", i, j, err))
@@ -1058,6 +1060,8 @@ func DescribeShape(pin Pin) Shape {
 			"fix: every line a '- ' bullet; a fence right after a bullet is its definite code; a fence place is path:line or path:start-end",
 			"links: [[Title of another finding]] in prose is set as a link to it; one to a finding not in the report, or to the finding itself, is dropped and its words kept",
 			"sites: sites_kind is flow or occurrences; each site has file and line_start; at most one attachment per site",
+			"figures: a line that is only ![n] sets the finding's n-th attachment at that place in the prose instead of at the end of the chain",
+			"trace: a location with url and chain (the explorer page and the chain it is on) makes the finding a trace; its exhaustion is the trace's list, normal_use holds what the reader already knew and expected what is new",
 			"visuals: ids come from the upload endpoint for this audit; mime, name and size are rebound from the stored bytes; one recording per finding",
 			"evidence that names a tool, or says live, fuzz or onchain, needs an attachment on the finding or a step: the tool's screen or output; role proof keeps it out of the report (vig-op attach --proof)",
 			"exhaustion: vig lists five to ten things the reproduction had to rule out (the dry run prints them for each finding); answer every one with done true or false, a note when not done; the report shows them as a row of dots",

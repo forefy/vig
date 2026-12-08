@@ -54,6 +54,16 @@ function inline(text: string, key: string, links?: LinkTarget[]) {
   })
 }
 
+// A line that is only ![n] sets the finding's n-th attachment at that
+// place. Mirrors core.Figures.
+const figureRE = /^!\[(\d+)\]$/
+export function figuresIn(text: string | null | undefined): number[] {
+  return (text ?? '').split('\n').flatMap((l) => {
+    const m = figureRE.exec(l.trim())
+    return m ? [Number(m[1])] : []
+  })
+}
+
 type Block = { code: true; lang: string; text: string } | { code: false; lines: string[] }
 
 // Mirrors core.proseBlocks: paragraphs split on blank lines, fences run to
@@ -128,7 +138,7 @@ function Patch({ text, lang, loc, ctx }: { text: string; lang: string; loc: { fi
 // bullets: render as one list where every prose line is an item and a code
 // block nests under the item before it. The fix's shape; old reports whose
 // fix is a plain sentence become one item.
-export function Prose({ text, className, bullets, patches, links }: { text: string; className?: string; bullets?: boolean; patches?: PatchContext; links?: LinkTarget[] }) {
+export function Prose({ text, className, bullets, patches, links, figure }: { text: string; className?: string; bullets?: boolean; patches?: PatchContext; links?: LinkTarget[]; figure?: (n: number) => React.ReactNode }) {
   const blocks = proseBlocks(text)
   const block = (lang: string, code: string, key: string | number) => {
     const info = fenceInfo(lang)
@@ -162,6 +172,19 @@ export function Prose({ text, className, bullets, patches, links }: { text: stri
     <div className={cn('flex max-w-[68ch] flex-col gap-3 text-[14px] leading-relaxed text-foreground/90', className)}>
       {blocks.map((b, i) => {
         if (b.code) return block(b.lang, b.text, i)
+        // A figure line stands alone; one written without blank lines
+        // around it still splits the paragraph it sits in.
+        if (b.lines.some((l) => figureRE.test(l))) {
+          const runs: (string[] | number)[] = []
+          for (const l of b.lines) {
+            const m = figureRE.exec(l)
+            const last = runs[runs.length - 1]
+            if (m) runs.push(Number(m[1]))
+            else if (Array.isArray(last)) last.push(l)
+            else runs.push([l])
+          }
+          return runs.map((r, j) => (typeof r === 'number' ? <div key={`${i}-${j}`}>{figure?.(r)}</div> : <p key={`${i}-${j}`}>{inline(r.join(' '), `${i}-${j}`, links)}</p>))
+        }
         if (b.lines.every((l) => /^- /.test(l))) {
           return (
             <ul key={i} className="flex flex-col gap-1.5 pl-4">

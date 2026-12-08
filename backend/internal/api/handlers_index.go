@@ -41,7 +41,7 @@ type IndexBuild struct {
 	AuditID     string            `json:"audit_id"`
 	TargetID    string            `json:"target_id"`
 	Repo        string            `json:"repo"`
-	Adapter     string            `json:"adapter" enum:"solana,ethereum,webapp,repo"`
+	Adapter     string            `json:"adapter" enum:"solana,ethereum,webapp,repo,trace"`
 	HeadSHA     string            `json:"head_sha"`
 	State       core.AuditState   `json:"state"`
 	Tool        string            `json:"tool"`

@@ -45,13 +45,35 @@ var exhaustionChain = []ExhaustionItem{
 	{"cpi", "reached through another program, not only by a direct call"},
 }
 
+// A trace is read, not reproduced: its list is what a reader would ask
+// before believing a trail of transactions, and it replaces the common
+// items, none of which apply to a page of a public chain.
+var exhaustionTrace = []ExhaustionItem{
+	{"source", "every hop read on the chain itself, an explorer or a node, not taken from a label or a summary"},
+	{"second", "every hop read on a second explorer or node as well"},
+	{"amounts", "amounts reconciled from the first hop to the last, fees and change accounted for"},
+	{"others", "the other inputs and outputs of each transaction accounted for, not only the one followed"},
+	{"names", "every service or owner name carried by two independent sources, or said to be one tool's label"},
+	{"fresh", "balances reread at the time the report is pinned to"},
+	{"furthest", "followed to an address that still holds it or to a named service, not stopped at the first hop"},
+	{"innocent", "the innocent explanation was tested and what it would look like is written down"},
+}
+
 var exhaustionCode = []ExhaustionItem{
 	{"callers", "every caller of the function, tests and tooling included"},
 }
 
 // placeKind says what kind of thing the finding sits on: web (an
-// endpoint), chain (a program) or code.
+// endpoint), chain (a program), trace (pages of a public chain) or code.
 func (f Finding) placeKind() string {
+	if f.Location.Chain != "" {
+		return "trace"
+	}
+	for _, s := range f.Sites {
+		if s.Location.Chain != "" {
+			return "trace"
+		}
+	}
 	if f.Location.URL != "" {
 		return "web"
 	}
@@ -74,8 +96,12 @@ func (f Finding) placeKind() string {
 // ExhaustionItems lists what this finding had to rule out, from the finding
 // itself, so the list is the same wherever it is computed.
 func ExhaustionItems(f Finding) []ExhaustionItem {
+	kind := f.placeKind()
+	if kind == "trace" {
+		return append([]ExhaustionItem{}, exhaustionTrace...)
+	}
 	out := append([]ExhaustionItem{}, exhaustionCommon...)
-	switch f.placeKind() {
+	switch kind {
 	case "web":
 		out = append(out, exhaustionWeb...)
 	case "chain":

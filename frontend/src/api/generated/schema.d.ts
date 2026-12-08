@@ -1994,7 +1994,7 @@ export interface components {
              * @description The target's adapter: which chain's words the audit speaks, webapp for a live website, repo for a repository with no chain
              * @enum {string}
              */
-            adapter: "solana" | "ethereum" | "webapp" | "repo";
+            adapter: "solana" | "ethereum" | "webapp" | "repo" | "trace";
             base_sha?: string;
             /** @enum {string} */
             cost_kind: "credit" | "slot";
@@ -2183,7 +2183,7 @@ export interface components {
              * @description The target's adapter: which chain's words the audit speaks, webapp for a live website, repo for a repository with no chain
              * @enum {string}
              */
-            adapter: "solana" | "ethereum" | "webapp" | "repo";
+            adapter: "solana" | "ethereum" | "webapp" | "repo" | "trace";
             base_sha?: string;
             /** @enum {string} */
             cost_kind: "credit" | "slot";
@@ -2745,7 +2745,7 @@ export interface components {
              */
             readonly $schema?: string;
             /** @enum {string} */
-            adapter: "solana" | "ethereum" | "webapp" | "repo";
+            adapter: "solana" | "ethereum" | "webapp" | "repo" | "trace";
             audit_id: string;
             /** Format: date-time */
             built_at: string;
@@ -3070,6 +3070,8 @@ export interface components {
             watch: components["schemas"]["WatchStatus"];
         };
         Location: {
+            /** @description For a trace, the chain the transaction or address at url is on, in lower case: solana, arbitrum, bitcoin. Set on a location, it makes the finding a trace: its checklist is the trace's and its steps carry the chain */
+            chain?: string;
             /** @description Path relative to the repo root */
             file: string;
             instruction?: string;
@@ -3082,7 +3084,7 @@ export interface components {
             program_id?: string;
             /**
              * Format: uri
-             * @description For webapp targets, the live endpoint the finding is about
+             * @description For webapp targets, the live endpoint the finding is about; for a trace, the explorer page of the transaction or address
              */
             url?: string;
         };
@@ -3453,7 +3455,7 @@ export interface components {
              * @description The adapter that read the checkout
              * @enum {string}
              */
-            adapter?: "solana" | "ethereum" | "webapp" | "repo";
+            adapter?: "solana" | "ethereum" | "webapp" | "repo" | "trace";
             advisories?: components["schemas"]["Advisory"][] | null;
             /**
              * Format: int64
@@ -3601,7 +3603,7 @@ export interface components {
              */
             readonly $schema?: string;
             /** @enum {string} */
-            adapter?: "solana" | "ethereum" | "webapp" | "repo";
+            adapter?: "solana" | "ethereum" | "webapp" | "repo" | "trace";
             audit_id: string;
             /** Format: date-time */
             created_at: string;
@@ -3798,7 +3800,7 @@ export interface components {
         };
         Site: {
             location: components["schemas"]["Location"];
-            /** @description A few words for the tab: what happens at this site */
+            /** @description One line for the tab: what happens at this site */
             note?: string;
             snippet?: components["schemas"]["Snippet"];
             /** @description At most one attachment for this step, shown under its code: a capture, a recording or a file, served from the stored bytes by id */
@@ -4542,7 +4544,7 @@ export interface operations {
             query?: {
                 state?: "queued" | "claimed" | "cloning" | "programs_verified" | "analysis" | "human_review" | "delivered" | "delayed" | "failed" | "cancelled";
                 user_id?: string;
-                adapter?: "solana" | "ethereum" | "webapp" | "repo";
+                adapter?: "solana" | "ethereum" | "webapp" | "repo" | "trace";
                 /** @description Only hidden or only visible audits; both when absent */
                 hidden?: "true" | "false";
                 /** @description Repository name contains */

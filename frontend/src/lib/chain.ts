@@ -6,6 +6,7 @@ export type ChainWords = {
   evm: boolean
   web: boolean
   repo: boolean
+  trace: boolean
   program: string
   programs: string
   instruction: string
@@ -25,6 +26,10 @@ export type ChainWords = {
   exploitable: Record<string, string>
   // What kind of harm a finding is, independent of who reaches it.
   class: Record<string, string>
+  // The three items around a finding's steps. An audit reproduces a flaw:
+  // how the code is used, what it should guarantee, what breaks. A trace
+  // reports a discovery: what the reader knew, what is new, what it opens.
+  chain: { use: string; expected: string; impact: string }
 }
 
 export function chainWords(adapter: Adapter): ChainWords {
@@ -34,10 +39,15 @@ export function chainWords(adapter: Adapter): ChainWords {
   const web = adapter === 'webapp'
   // A plain repository has neither: its places are packages and functions.
   const repo = adapter === 'repo'
+  // A trace follows an incident on public chains: its places are explorer
+  // pages, and its findings are discoveries, not flaws.
+  const trace = adapter === 'trace'
   return {
     evm,
     web,
     repo,
+    trace,
+    chain: trace ? { use: 'already known', expected: 'what is new', impact: 'what it opens' } : { use: 'normal use', expected: 'expected', impact: 'impact' },
     program: web ? 'host' : evm ? 'contract' : repo ? 'package' : 'program',
     programs: web ? 'hosts' : evm ? 'contracts' : repo ? 'packages' : 'programs',
     instruction: web ? 'route' : evm || repo ? 'function' : 'instruction',

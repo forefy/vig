@@ -52,14 +52,20 @@ export function Pin({ pin, adapter, findings }: { pin: PinT; adapter?: string; f
   return (
     <FactGroup label="scope">
         {pin.repo && (
-          <FactRow kind={words.web ? 'site' : 'repo'}>
+          <FactRow kind={words.web ? 'site' : words.trace ? 'incident' : 'repo'}>
             <Copy value={pin.repo} className="break-all text-foreground">{pin.repo}</Copy>
             {/* Named, like the program's slot below it: a bare forty
                 characters of hex says nothing about what it pins. */}
             {/* A live site without a snapshot has no commit to pin; the
                 origin alone is the row. A commit belongs to a repo pin,
                 where the source it names sits next to it. */}
-            {pin.commit && !words.web && (
+            {pin.commit && words.trace && (
+              <span className="flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-faint">
+                chains read
+                <Copy value={pin.commit} className="break-all">{pin.commit}</Copy>
+              </span>
+            )}
+            {pin.commit && !words.web && !words.trace && (
               <span className="flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-faint">
                 commit
                 <Copy value={pin.commit} className="break-all">
@@ -74,7 +80,7 @@ export function Pin({ pin, adapter, findings }: { pin: PinT; adapter?: string; f
           <FactRow>
             {/* A webapp pin is the live site; programs were never the
                 subject, so the absence is not a downgrade to state. */}
-            <StateBadge state="neutral">{adapter === 'webapp' ? 'live site' : 'source only'}</StateBadge>
+            <StateBadge state="neutral">{adapter === 'webapp' ? 'live site' : adapter === 'trace' ? 'public chains' : 'source only'}</StateBadge>
           </FactRow>
         )}
         {shown.map((it) => (

@@ -8,7 +8,7 @@ import { $api } from '@/api/hooks'
 import { api } from '@/api/client'
 import { Page, PageHeader } from '@/app/Shell'
 import { Loading } from '@/features/auth/guards'
-import { Pin, StateBadge, severityState, severityInk, severityDot, MethodsStrip, EvidenceBadge, FindingCode, FactGroup, FactRow, Prose, Reference, ExhaustionDots, ExhaustionList } from '@/components/primitives'
+import { Pin, StateBadge, severityState, severityInk, severityDot, MethodsStrip, EvidenceBadge, FindingCode, FactGroup, FactRow, Prose, Reference, ExhaustionDots, ExhaustionList, VisualFigure } from '@/components/primitives'
 import { Button } from '@/components/ui/button'
 import { ExportDialog } from './export'
 import { Revisions } from './revisions'
@@ -207,9 +207,12 @@ export function ReportPage() {
         title={<span className="font-mono">{pin.repo}<Revisions report={r} className="ml-3 align-middle" /></span>}
         aside={
           <>
-            <Button variant="outline" size="sm" render={<Link to={reaudit} />}>
-              <GitCommitHorizontal className="size-4" /> Audit new commit
-            </Button>
+            {/* A trace has no next commit to audit: an incident is read again, not rebuilt. */}
+            {r.adapter !== 'trace' && (
+              <Button variant="outline" size="sm" render={<Link to={reaudit} />}>
+                <GitCommitHorizontal className="size-4" /> Audit new commit
+              </Button>
+            )}
             <ExportDialog target={{ id }} repo={pin.repo} components={(pin.programs ?? []).length + (pin.repos ?? []).length} {...view} />
             {r.is_owner && (
               <label className="flex h-7 items-center gap-2 rounded-md border border-border px-2.5 text-xs">
@@ -567,7 +570,14 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref }: { repo
                     </ol>
                   )
                 })()}
-                <Prose text={f.description} links={links} />
+                <Prose
+                  text={f.description}
+                  links={links}
+                  figure={(n) => {
+                    const v = (f.visuals ?? []).filter((x) => x.role !== 'proof')[n - 1]
+                    return v ? <VisualFigure visual={v} src={visualSrcFor(report)(v.id)} /> : null
+                  }}
+                />
                 {/* The reproduction chain: expected behaviour, the code steps
                     with one attachment each, impact with the finding's own
                     attachments. Attachment bytes come from the same origin as
@@ -580,6 +590,7 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref }: { repo
                     visualSrc={visualSrcFor(report)}
                     pin={{ repo: report.document.report.pin.repo, commit: report.document.report.pin.commit }}
                     links={links}
+                    words={words.chain}
                     open={atOrdinal === f.ordinal ? atKey : undefined}
                     onOpen={(key) => setAt(f.ordinal, key)}
                   />
