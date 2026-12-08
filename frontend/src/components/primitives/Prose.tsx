@@ -55,7 +55,7 @@ function inline(text: string, key: string, links?: LinkTarget[]) {
         if (w % 2 === 1) {
           const cut = run.indexOf('](')
           return [
-            <a key={`${key}-${i}-${k}-w${w}`} href={run.slice(cut + 2, -1)} target="_blank" rel="noreferrer noopener" className="rounded-sm text-foreground underline decoration-muted-foreground/60 underline-offset-2 hover:decoration-foreground">
+            <a key={`${key}-${i}-${k}-w${w}`} href={run.slice(cut + 2, -1)} target="_blank" rel="noreferrer noopener" className="rounded-sm text-foreground/75 underline decoration-dotted decoration-muted-foreground underline-offset-[3px] hover:text-foreground hover:decoration-foreground">
               {run.slice(1, cut)}
             </a>,
           ]
