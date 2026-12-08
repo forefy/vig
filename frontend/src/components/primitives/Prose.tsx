@@ -31,6 +31,7 @@ const pathRE = /((?:[\w.-]+\/)*[\w.-]+\.(?:sol|rs|ts|tsx|js|go|toml|json|md)(?::
 const linkRE = /(\[\[[^[\]\n]+\]\])/g
 // [words](https://address) links the words to a public page. Mirrors
 // core.StripWebLinks: https only, anything else stays as written.
+// Words that are an address or a hash are set as code inside the link.
 const webRE = /(\[[^[\]\n]+\]\(https:\/\/[^\s()]+\))/g
 function inline(text: string, key: string, links?: LinkTarget[]) {
   return text.split(/(`[^`]+`)/g).flatMap((part, i) => {
@@ -56,7 +57,7 @@ function inline(text: string, key: string, links?: LinkTarget[]) {
           const cut = run.indexOf('](')
           return [
             <a key={`${key}-${i}-${k}-w${w}`} href={run.slice(cut + 2, -1)} target="_blank" rel="noreferrer noopener" className="rounded-sm text-foreground/75 underline decoration-dotted decoration-muted-foreground underline-offset-[3px] hover:text-foreground hover:decoration-foreground">
-              {run.slice(1, cut)}
+              {/^(0x[0-9a-fA-F]{8,}|[1-9A-HJ-NP-Za-km-z]{26,})$/.test(run.slice(1, cut)) ? <code className="rounded-sm bg-secondary px-1 py-0.5 font-mono text-[12.5px]">{run.slice(1, cut)}</code> : run.slice(1, cut)}
             </a>,
           ]
         }
