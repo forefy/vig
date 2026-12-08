@@ -28,6 +28,7 @@ type Report struct {
 	Reason        string // why this version was made; empty on the first
 	Known         []core.Known
 	Closed        []core.ClosedLead
+	Asked         []core.Asked
 	Findings      []Finding
 	// Revisions is every version of this audit's report, newest first,
 	// with why it was made and what it changed.
@@ -56,7 +57,7 @@ type Finding struct {
 
 // Document renders the report as the stable findings JSON.
 func (r Report) Document() core.FindingsDocument {
-	doc := core.FindingsDocument{Report: core.ReportHeader{AuditID: r.AuditID, Pin: r.Pin, Summary: r.Summary, Methods: r.Methods, Known: r.Known, Closed: r.Closed}, Findings: make([]core.Finding, 0, len(r.Findings))}
+	doc := core.FindingsDocument{Report: core.ReportHeader{AuditID: r.AuditID, Pin: r.Pin, Summary: r.Summary, Methods: r.Methods, Known: r.Known, Closed: r.Closed, Asked: r.Asked}, Findings: make([]core.Finding, 0, len(r.Findings))}
 	for _, f := range r.Findings {
 		ff := f.Finding
 		ff.CarriedFromID = f.CarriedFromID
@@ -131,7 +132,11 @@ func (s *Store) StoreReport(ctx context.Context, auditID string, doc core.Findin
 		if len(doc.Report.Closed) > 0 {
 			closed, _ = json.Marshal(doc.Report.Closed)
 		}
-		if _, err := tx.Exec(ctx, `insert into reports(id, audit_id, pin, summary, methods, known, closed_leads) values($1,$2,$3,$4,$5,$6,$7)`, reportID, auditID, pin, summary, methods, known, closed); err != nil {
+		var asked []byte
+		if len(doc.Report.Asked) > 0 {
+			asked, _ = json.Marshal(doc.Report.Asked)
+		}
+		if _, err := tx.Exec(ctx, `insert into reports(id, audit_id, pin, summary, methods, known, closed_leads, asked) values($1,$2,$3,$4,$5,$6,$7,$8)`, reportID, auditID, pin, summary, methods, known, closed, asked); err != nil {
 			return wrap(err)
 		}
 		for _, f := range doc.Findings {
@@ -265,12 +270,16 @@ func (s *Store) ReviseReport(ctx context.Context, auditID string, doc core.Findi
 		if len(doc.Report.Closed) > 0 {
 			closed, _ = json.Marshal(doc.Report.Closed)
 		}
+		var asked []byte
+		if len(doc.Report.Asked) > 0 {
+			asked, _ = json.Marshal(doc.Report.Asked)
+		}
 		// The slug is unique: the old version lets go of it first.
 		if _, err := tx.Exec(ctx, `update reports set published_slug=null, published_at=null where id=$1`, a.ReportID); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `insert into reports(id, audit_id, pin, summary, methods, revision, supersedes, published_slug, published_at, known, revision_reason, closed_leads) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-			reportID, auditID, pin, summary, methods, prevRevision+1, a.ReportID, slug, publishedAt, known, reason, closed); err != nil {
+		if _, err := tx.Exec(ctx, `insert into reports(id, audit_id, pin, summary, methods, revision, supersedes, published_slug, published_at, known, revision_reason, closed_leads, asked) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+			reportID, auditID, pin, summary, methods, prevRevision+1, a.ReportID, slug, publishedAt, known, reason, closed, asked); err != nil {
 			return wrap(err)
 		}
 		matched := map[string]bool{}
@@ -343,14 +352,14 @@ func (s *Store) ReviseReport(ctx context.Context, auditID string, doc core.Findi
 	return out, nil
 }
 
-const reportCols = `r.id, r.audit_id, r.pin, r.summary, r.methods, coalesce(r.published_slug,''), r.published_at, r.created_at, t.adapter, r.revision, coalesce(r.supersedes::text,''), r.known, r.revision_reason, r.closed_leads`
+const reportCols = `r.id, r.audit_id, r.pin, r.summary, r.methods, coalesce(r.published_slug,''), r.published_at, r.created_at, t.adapter, r.revision, coalesce(r.supersedes::text,''), r.known, r.revision_reason, r.closed_leads, r.asked`
 
 const reportFrom = ` from reports r join audits a on a.id=r.audit_id join targets t on t.id=a.target_id `
 
 func (s *Store) scanReport(ctx context.Context, row pgx.Row) (Report, error) {
 	var r Report
-	var pin, summary, methods, known, closed []byte
-	if err := row.Scan(&r.ID, &r.AuditID, &pin, &summary, &methods, &r.PublishedSlug, &r.PublishedAt, &r.CreatedAt, &r.Adapter, &r.Revision, &r.Supersedes, &known, &r.Reason, &closed); err != nil {
+	var pin, summary, methods, known, closed, asked []byte
+	if err := row.Scan(&r.ID, &r.AuditID, &pin, &summary, &methods, &r.PublishedSlug, &r.PublishedAt, &r.CreatedAt, &r.Adapter, &r.Revision, &r.Supersedes, &known, &r.Reason, &closed, &asked); err != nil {
 		return r, wrap(err)
 	}
 	_ = json.Unmarshal(pin, &r.Pin)
@@ -360,6 +369,9 @@ func (s *Store) scanReport(ctx context.Context, row pgx.Row) (Report, error) {
 	}
 	if len(closed) > 0 {
 		_ = json.Unmarshal(closed, &r.Closed)
+	}
+	if len(asked) > 0 {
+		_ = json.Unmarshal(asked, &r.Asked)
 	}
 	if len(methods) > 0 {
 		r.Methods = &core.Methods{}

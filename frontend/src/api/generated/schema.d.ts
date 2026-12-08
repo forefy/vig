@@ -2163,6 +2163,16 @@ export interface components {
             url: string;
             version: string;
         };
+        Asked: {
+            /** @description The answer in a sentence or two, 300 characters at most, [words](https://address) links not counted; when not met, what is missing */
+            answer: string;
+            /** @description Ordinals of the findings that carry the answer */
+            findings?: number[] | null;
+            /** @description The item as the customer put it, shortened */
+            item: string;
+            /** @description Whether the report answers it */
+            met: boolean;
+        };
         AtlasIndex: {
             /**
              * Format: uri
@@ -3664,6 +3674,8 @@ export interface components {
             valid: boolean;
         };
         ReportHeader: {
+            /** @description What the customer asked for, one row per item: whether the report answers it, the answer in a sentence, and the findings that carry it. Shown with the summary */
+            asked?: components["schemas"]["Asked"][] | null;
             audit_id: string;
             /** @description Leads that were followed and did not become findings, one row each: what was followed, where it stopped and what would reopen it. Not counted in the summary and not repeated in findings */
             closed_leads?: components["schemas"]["ClosedLead"][] | null;

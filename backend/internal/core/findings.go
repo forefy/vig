@@ -569,6 +569,15 @@ type ReportHeader struct {
 	Methods *Methods     `json:"methods,omitempty" doc:"How the report was produced; absent on older reports"`
 	Known   []Known      `json:"known,omitempty" doc:"Findings earlier reports raised on this code, with their state at the pinned commit; not counted in the summary and not repeated in findings"`
 	Closed  []ClosedLead `json:"closed_leads,omitempty" maxItems:"40" doc:"Leads that were followed and did not become findings, one row each: what was followed, where it stopped and what would reopen it. Not counted in the summary and not repeated in findings"`
+	Asked   []Asked      `json:"asked,omitempty" maxItems:"12" doc:"What the customer asked for, one row per item: whether the report answers it, the answer in a sentence, and the findings that carry it. Shown with the summary"`
+}
+
+// Asked is one item the customer asked the work to answer.
+type Asked struct {
+	Item     string `json:"item" minLength:"3" maxLength:"140" doc:"The item as the customer put it, shortened"`
+	Met      bool   `json:"met" doc:"Whether the report answers it"`
+	Answer   string `json:"answer" minLength:"3" doc:"The answer in a sentence or two, 300 characters at most, [words](https://address) links not counted; when not met, what is missing"`
+	Findings []int  `json:"findings,omitempty" maxItems:"20" doc:"Ordinals of the findings that carry the answer"`
 }
 
 // ClosedState is why a lead was closed without becoming a finding.
@@ -716,6 +725,23 @@ func (d *FindingsDocument) Validate() error {
 		}
 		if len(c.Title) > 140 || len(StripWebLinks(c.Followed)) > 400 || len(StripWebLinks(c.Stopped)) > 400 || len(StripWebLinks(c.Reopens)) > 240 {
 			errs = append(errs, fmt.Sprintf("report.closed_leads[%d] is too long: title 140, followed and stopped 400, reopens 240", i))
+		}
+	}
+	ords := map[int]bool{}
+	for _, f := range d.Findings {
+		ords[f.Ordinal] = true
+	}
+	for i, q := range d.Report.Asked {
+		if strings.TrimSpace(q.Item) == "" || strings.TrimSpace(q.Answer) == "" {
+			errs = append(errs, fmt.Sprintf("report.asked[%d] needs item and answer", i))
+		}
+		if len(q.Item) > 140 || len(StripWebLinks(q.Answer)) > 300 {
+			errs = append(errs, fmt.Sprintf("report.asked[%d] is too long: item 140, answer 300", i))
+		}
+		for _, o := range q.Findings {
+			if !ords[o] {
+				errs = append(errs, fmt.Sprintf("report.asked[%d].findings names ordinal %d, which is not in findings", i, o))
+			}
 		}
 	}
 	seen := map[int]bool{}
@@ -1102,7 +1128,7 @@ func DescribeShape(pin Pin) Shape {
 		Chain:       []string{"normal_use", "expected", "location + sites (flow: ordered steps)", "impact"},
 		Required:    []string{"ordinal", "severity", "title", "location.file", "location.line_start", "description", "fix", "exhaustion (one answer per item the dry run lists)"},
 		Recommended: []string{"normal_use", "expected", "impact", "exploitable_by", "evidence", "sites_kind + sites (critical and high)", "sites[].note", "a fenced patch in fix with its place (```rust path:start-end)", "visuals (one capture or file per step, the script and one recording on the finding; a role proof capture of every tool evidence names)"},
-		Optional:    []string{"[[Title of another finding]] in prose, when it has to be read first", "exploit_path (owners only)", "references", "status", "carried_from_id", "report.pin.excluded", "report.known", "report.closed_leads (leads followed that did not become findings)", "report.methods"},
+		Optional:    []string{"[[Title of another finding]] in prose, when it has to be read first", "exploit_path (owners only)", "references", "status", "carried_from_id", "report.pin.excluded", "report.known", "report.closed_leads (leads followed that did not become findings)", "report.asked (what the customer asked, each met or not, with the findings that answer it)", "report.methods"},
 		Rules: []string{
 			"prose: paragraphs under 600 characters, blank lines between them, '- ' bullets, backticks for identifiers, ``` fences for code (under 2000 characters)",
 			"web links: [words](https://address) in prose links the words to a public page, such as a transaction or a wallet; the address does not count toward a paragraph's length",
@@ -1280,8 +1306,8 @@ func (d *FindingsDocument) Keep(ordinals []int) {
 // ExportParts are the parts of a report an export may leave out, in the
 // words the page offers them: methods (what ran and each finding's
 // evidence), scope (the pinned components and each finding's place in
-// them), ruled_out, history, code, attachments, references, known and closed_leads.
-var ExportParts = []string{"methods", "scope", "ruled_out", "history", "code", "attachments", "references", "known", "closed_leads"}
+// them), ruled_out, history, code, attachments, references, known, closed_leads and asked.
+var ExportParts = []string{"methods", "scope", "ruled_out", "history", "code", "attachments", "references", "known", "closed_leads", "asked"}
 
 // Without strips parts from the document for an export. An unknown part
 // is an error.
@@ -1313,6 +1339,9 @@ func (d *FindingsDocument) Without(parts []string) error {
 	}
 	if drop["closed_leads"] {
 		d.Report.Closed = nil
+	}
+	if drop["asked"] {
+		d.Report.Asked = nil
 	}
 	for i := range d.Findings {
 		f := &d.Findings[i]
