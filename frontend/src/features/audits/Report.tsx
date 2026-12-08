@@ -459,7 +459,19 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref }: { repo
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
                       {(f.location.program_id || f.location.package || f.location.instruction || placeOf(f.location).url) && (
                         <FactGroup label="scope" dense>
-                          {placeOf(f.location).url && (
+                          {/* A trace is about a wallet, a contract, a group: its scope is
+                              that subject and its chain, never the explorer it was read on. */}
+                          {f.location.subject && (
+                            <FactRow kind={f.location.subject_kind || 'subject'} dense>
+                              <StateBadge state="neutral" className="h-5 px-1.5 text-[10.5px]" tip={f.location.address || undefined}>{f.location.subject}</StateBadge>
+                            </FactRow>
+                          )}
+                          {f.location.chain && (
+                            <FactRow kind="chain" dense>
+                              <StateBadge state="neutral" className="h-5 px-1.5 text-[10.5px]">{f.location.chain}</StateBadge>
+                            </FactRow>
+                          )}
+                          {placeOf(f.location).url && !f.location.chain && !f.location.subject && (
                             <FactRow kind="host" dense>
                               <StateBadge state="neutral" className="h-5 px-1.5 text-[10.5px]" tip={placeOf(f.location).url}>{hostOf(placeOf(f.location).url)}</StateBadge>
                             </FactRow>

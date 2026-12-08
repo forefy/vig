@@ -3070,6 +3070,8 @@ export interface components {
             watch: components["schemas"]["WatchStatus"];
         };
         Location: {
+            /** @description For a trace, the subject's address in full, when it has one */
+            address?: string;
             /** @description For a trace, the chain the transaction or address at url is on, in lower case: solana, arbitrum, bitcoin. Set on a location, it makes the finding a trace: its checklist is the trace's and its steps carry the chain */
             chain?: string;
             /** @description Path relative to the repo root */
@@ -3082,6 +3084,13 @@ export interface components {
             /** @description The program or crate in the repository this location belongs to */
             package?: string;
             program_id?: string;
+            /** @description For a trace, what the finding is about, by the name the report uses for it: the attacker's hub wallet, a Coins.ph withdrawal wallet, the 19 Nov group. The finding's scope shows this, never the explorer that was read */
+            subject?: string;
+            /**
+             * @description For a trace, what kind of thing the subject is
+             * @enum {string}
+             */
+            subject_kind?: "wallet" | "address" | "contract" | "group" | "identity";
             /**
              * Format: uri
              * @description For webapp targets, the live endpoint the finding is about; for a trace, the explorer page of the transaction or address
@@ -3140,6 +3149,8 @@ export interface components {
             onchain: boolean;
             /** @description Source was read and reasoned about */
             static: boolean;
+            /** @description The named tools the work was read through, one entry each: an explorer, a label service, a tracer. Shown on the report as a row of names */
+            tools?: components["schemas"]["Tool"][] | null;
         };
         NodeMinute: {
             /** Format: int64 */
@@ -4194,6 +4205,12 @@ export interface components {
             mint: string;
             /** @description Sum of absolute deltas, base units */
             volume: string;
+        };
+        Tool: {
+            /** @description What it was used for in this work, one sentence; shown on hover */
+            did?: string;
+            /** @description The tool's own name, e.g. Arkham, MistTrack, Etherscan */
+            name: string;
         };
         TotpCodeInBody: {
             /**

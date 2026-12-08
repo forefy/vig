@@ -12,7 +12,8 @@ export function MethodsStrip({ methods }: { methods: Methods | null | undefined 
   if (!methods) return null
   const fz = methods.fuzzing
   const agents = [methods.static && 'static', methods.bytecode && 'bytecode', methods.onchain && 'on-chain', methods.live && 'live'].filter(Boolean) as string[]
-  if (agents.length === 0 && !fz) return null
+  const tools = methods.tools ?? []
+  if (agents.length === 0 && !fz && tools.length === 0) return null
   return (
     <FactGroup label="methods">
       {agents.length > 0 && (
@@ -24,10 +25,14 @@ export function MethodsStrip({ methods }: { methods: Methods | null | undefined 
           </span>
         </FactRow>
       )}
-      {fz && (
+      {(fz || tools.length > 0) && (
         <FactRow kind="tools">
           <span className="flex flex-wrap items-center gap-1.5">
-            <StateBadge state={fz.crashes > 0 ? 'warn' : 'neutral'} tip={campaign(fz)}>{fz.tool}</StateBadge>
+            {fz && <StateBadge state={fz.crashes > 0 ? 'warn' : 'neutral'} tip={campaign(fz)}>{fz.tool}</StateBadge>}
+            {/* Every named tool the work went through; what each was used for is on hover. */}
+            {tools.map((t) => (
+              <StateBadge key={t.name} state="neutral" tip={t.did || undefined}>{t.name}</StateBadge>
+            ))}
           </span>
         </FactRow>
       )}

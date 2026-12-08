@@ -196,6 +196,9 @@ type Location struct {
 	Package     string `json:"package,omitempty" doc:"The program or crate in the repository this location belongs to"`
 	Instruction string `json:"instruction,omitempty"`
 	URL         string `json:"url,omitempty" format:"uri" doc:"For webapp targets, the live endpoint the finding is about; for a trace, the explorer page of the transaction or address"`
+	Subject     string `json:"subject,omitempty" maxLength:"80" doc:"For a trace, what the finding is about, by the name the report uses for it: the attacker's hub wallet, a Coins.ph withdrawal wallet, the 19 Nov group. The finding's scope shows this, never the explorer that was read"`
+	SubjectKind string `json:"subject_kind,omitempty" enum:"wallet,address,contract,group,identity" doc:"For a trace, what kind of thing the subject is"`
+	Address     string `json:"address,omitempty" maxLength:"120" doc:"For a trace, the subject's address in full, when it has one"`
 	Chain       string `json:"chain,omitempty" maxLength:"40" doc:"For a trace, the chain the transaction or address at url is on, in lower case: solana, arbitrum, bitcoin. Set on a location, it makes the finding a trace: its checklist is the trace's and its steps carry the chain"`
 }
 
@@ -536,6 +539,15 @@ type Methods struct {
 	OnChain  bool     `json:"onchain" doc:"Live accounts or transactions were inspected"`
 	Live     bool     `json:"live,omitempty" doc:"The running target was probed and observed, not just its source"`
 	Fuzzing  *Fuzzing `json:"fuzzing,omitempty"`
+	Tools    []Tool   `json:"tools,omitempty" maxItems:"60" doc:"The named tools the work was read through, one entry each: an explorer, a label service, a tracer. Shown on the report as a row of names"`
+}
+
+// Tool is one named tool a report's work went through and what it was
+// used for. A trace is read through many of them, and the reader asked
+// for some by name.
+type Tool struct {
+	Name string `json:"name" minLength:"2" maxLength:"60" doc:"The tool's own name, e.g. Arkham, MistTrack, Etherscan"`
+	Did  string `json:"did,omitempty" maxLength:"240" doc:"What it was used for in this work, one sentence; shown on hover"`
 }
 
 // Fuzzing is one campaign's numbers.
