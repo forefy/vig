@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Server, List, ScrollText, Wrench } from 'lucide-react'
 import { FactGroup, FactRow } from './Facts'
 import { StateBadge } from './StateBadge'
 import type { components } from '@/api/client'
@@ -44,7 +45,7 @@ export function MethodsStrip({ methods }: { methods: Methods | null | undefined 
           <ul className="flex flex-col gap-1.5">
             {(open ? tools : tools.slice(0, TOOLS_SHOWN)).map((t) => (
               <li key={t.name} className="grid grid-cols-[1rem_minmax(0,14rem)_minmax(0,1fr)] items-baseline gap-x-2.5 text-[12.5px] max-sm:grid-cols-[1rem_minmax(0,1fr)]">
-                <ToolIcon url={t.url ?? undefined} />
+                <ToolIcon url={t.url ?? undefined} name={t.name} />
                 {t.url ? (
                   <a href={t.url} target="_blank" rel="noreferrer" className="truncate font-mono text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground">{t.name}</a>
                 ) : (
@@ -68,7 +69,7 @@ export function MethodsStrip({ methods }: { methods: Methods | null | undefined 
 // A tool's icon, asked of a public icon index by host name alone, since many
 // sites refuse to serve their own icon to another page. One that never
 // loads leaves its place empty, so the names stay in a column.
-function ToolIcon({ url, className = 'mt-px size-4 self-start' }: { url?: string; className?: string }) {
+function ToolIcon({ url, name = '', className = 'mt-px size-4 self-start' }: { url?: string; name?: string; className?: string }) {
   const [failed, setFailed] = useState(false)
   let host = ''
   try {
@@ -76,7 +77,12 @@ function ToolIcon({ url, className = 'mt-px size-4 self-start' }: { url?: string
   } catch {
     // no address, no icon
   }
-  if (!host || failed) return <span className={className} aria-hidden="true" />
+  // A tool with no site, or whose icon never loads, gets a plain mark for
+  // the kind of thing it is, so no row stands without one.
+  if (!host || failed) {
+    const Mark = /node|rpc|indexer/i.test(name) ? Server : /list|label/i.test(name) ? List : /log/i.test(name) ? ScrollText : Wrench
+    return <Mark className={`${className} text-muted-foreground`} strokeWidth={1.75} aria-hidden="true" />
+  }
   return <img src={`https://icons.duckduckgo.com/ip3/${host}.ico`} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className={`${className} rounded-sm`} />
 }
 
@@ -130,7 +136,7 @@ export function EvidenceBadge({ evidence, tools }: { evidence: Evidence | null |
           const url = known.get(n)
           return (
             <span key={n} className="inline-flex items-center gap-1.5 font-mono text-[11px] text-foreground">
-              <ToolIcon url={url} className="size-3.5" />
+              <ToolIcon url={url} name={n} className="size-3.5" />
               {url ? (
                 <a href={url} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-2 hover:decoration-foreground">{n}</a>
               ) : (
