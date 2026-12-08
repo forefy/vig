@@ -669,8 +669,23 @@ function KnownStrip({ known, repo, commit }: { known: components['schemas']['Kno
 // findings: each row says its state, what was followed, where it stopped
 // and what would reopen it. Not findings, not counted, not in the query line.
 const closedWord = { dead_end: 'dead end', unproven: 'unproven', minor: 'minor' } as const
+// Folded until asked for. A link to one lead (a scope item's `#closed-2`)
+// opens the list and lands on that row, on load and on every later press.
 function ClosedStrip({ leads }: { leads: components['schemas']['ClosedLead'][] }) {
-  const [open, setOpen] = useState(true)
+  const aimed = () => (typeof location !== 'undefined' && /^#closed-\d+$/.test(location.hash) ? location.hash.slice(1) : null)
+  const [open, setOpen] = useState(() => aimed() !== null)
+  useEffect(() => {
+    const land = () => {
+      const id = aimed()
+      if (!id) return
+      setOpen(true)
+      // The row exists only once the list is open: scroll on the next frame.
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }))
+    }
+    land()
+    window.addEventListener('hashchange', land)
+    return () => window.removeEventListener('hashchange', land)
+  }, [])
   return (
     <div className="flex flex-col gap-2">
       <button
@@ -727,7 +742,7 @@ function AskedStrip({ asked }: { asked: components['schemas']['Asked'][] }) {
               </a>
             ))}
             {(q.closed_leads ?? []).map((n) => (
-              <a key={`c${n}`} href={`#closed-${n}`} className="num text-[11px] text-faint underline decoration-border underline-offset-2 outline-none hover:text-foreground focus-visible:text-foreground">
+              <a key={`c${n}`} href={`#closed-${n}`} onClick={() => { if (location.hash === `#closed-${n}`) window.dispatchEvent(new HashChangeEvent('hashchange')) }} className="num text-[11px] text-faint underline decoration-border underline-offset-2 outline-none hover:text-foreground focus-visible:text-foreground">
                 closed lead {String(n).padStart(2, '0')}
               </a>
             ))}
