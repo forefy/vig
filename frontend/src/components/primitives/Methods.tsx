@@ -68,7 +68,7 @@ export function MethodsStrip({ methods }: { methods: Methods | null | undefined 
 // A tool's icon, asked of a public icon index by host name alone, since many
 // sites refuse to serve their own icon to another page. One that never
 // loads leaves its place empty, so the names stay in a column.
-function ToolIcon({ url }: { url?: string }) {
+function ToolIcon({ url, className = 'mt-px size-4 self-start' }: { url?: string; className?: string }) {
   const [failed, setFailed] = useState(false)
   let host = ''
   try {
@@ -76,8 +76,8 @@ function ToolIcon({ url }: { url?: string }) {
   } catch {
     // no address, no icon
   }
-  if (!host || failed) return <span className="size-4" aria-hidden="true" />
-  return <img src={`https://icons.duckduckgo.com/ip3/${host}.ico`} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="mt-px size-4 self-start rounded-sm" />
+  if (!host || failed) return <span className={className} aria-hidden="true" />
+  return <img src={`https://icons.duckduckgo.com/ip3/${host}.ico`} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className={`${className} rounded-sm`} />
 }
 
 // The campaign, for the tool's tooltip.
@@ -94,11 +94,54 @@ function campaign(fz: NonNullable<Methods['fuzzing']>) {
     .join(' \u00b7 ')
 }
 
+const explorers: Record<string, string> = {
+  etherscan: 'https://etherscan.io',
+  arbiscan: 'https://arbiscan.io',
+  polygonscan: 'https://polygonscan.com',
+  bscscan: 'https://bscscan.com',
+  basescan: 'https://basescan.org',
+  solscan: 'https://solscan.io',
+  tronscan: 'https://tronscan.org',
+  blockscout: 'https://www.blockscout.com',
+}
+
 const evidenceWord: Record<string, string> = { static: 'static', fuzz: 'fuzz', onchain: 'on-chain', bytecode: 'bytecode' }
 
 // The kind of evidence behind a finding, with its artifact in mono.
-export function EvidenceBadge({ evidence }: { evidence: Evidence | null | undefined }) {
+export function EvidenceBadge({ evidence, tools }: { evidence: Evidence | null | undefined; tools?: Methods['tools'] }) {
   if (!evidence) return null
+  // A finding that names its tools shows each with its own icon, matched by
+  // name to the report's tool list for the address the icon comes from.
+  const names = (evidence.tool ?? '').split(',').map((n) => n.trim()).filter(Boolean)
+  const list = tools ?? []
+  // A finding may name a tool more briefly than the report's list does, so a
+  // name also matches a listed tool that starts with it, and then the well
+  // known explorers by their own address.
+  const address = (n: string) => {
+    const k = n.toLowerCase()
+    const hit = list.find((t) => t.name.toLowerCase() === k) ?? list.find((t) => t.name.toLowerCase().startsWith(k + ' '))
+    return hit?.url ?? explorers[k]
+  }
+  const known = { get: address }
+  if (names.length > 0 && names.some((n) => address(n))) {
+    return (
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {names.map((n) => {
+          const url = known.get(n)
+          return (
+            <span key={n} className="inline-flex items-center gap-1.5 font-mono text-[11px] text-foreground">
+              <ToolIcon url={url} className="size-3.5" />
+              {url ? (
+                <a href={url} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-2 hover:decoration-foreground">{n}</a>
+              ) : (
+                n
+              )}
+            </span>
+          )
+        })}
+      </span>
+    )
+  }
   // The chip names what ran; what it produced is on hover. A finding carries
   // one line of these and the artifact is a reference, not a headline.
   const word = evidence.tool || evidenceWord[evidence.kind] || evidence.kind

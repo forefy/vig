@@ -524,7 +524,7 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref }: { repo
                       {f.evidence && (
                         <FactGroup label="methods" dense>
                           <FactRow kind={f.evidence.tool ? 'tools' : 'evidence'} dense>
-                            <EvidenceBadge evidence={f.evidence} />
+                            <EvidenceBadge evidence={f.evidence} tools={doc.report.methods?.tools} />
                           </FactRow>
                         </FactGroup>
                       )}
