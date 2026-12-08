@@ -76,11 +76,12 @@ export function Pin({ pin, adapter, findings }: { pin: PinT; adapter?: string; f
             )}
           </FactRow>
         )}
-        {(pin.programs ?? []).length === 0 && (
+        {(pin.programs ?? []).length === 0 && adapter !== 'trace' && (
           <FactRow>
             {/* A webapp pin is the live site; programs were never the
-                subject, so the absence is not a downgrade to state. */}
-            <StateBadge state="neutral">{adapter === 'webapp' ? 'live site' : adapter === 'trace' ? 'public chains' : 'source only'}</StateBadge>
+                subject, so the absence is not a downgrade to state. A trace
+                says where it read in its "chains read" row and needs no tag. */}
+            <StateBadge state="neutral">{adapter === 'webapp' ? 'live site' : 'source only'}</StateBadge>
           </FactRow>
         )}
         {shown.map((it) => (
