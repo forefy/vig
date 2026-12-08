@@ -16,6 +16,11 @@ describe('graph', () => {
     expect(labelOf('host:app.acme.test')).toBe('app.acme.test')
     expect(kindOf('resource:arn:aws:s3:::x')).toBe('resource')
   })
+  it('names a source by its kind and the value it wraps', () => {
+    expect(kindOf('source:request@var:acme/app:server/api.go:get:10#r')).toBe('source')
+    expect(labelOf('source:request@var:acme/app:server/api.go:get:10#r')).toBe('request r')
+    expect(labelOf('source:env@call:acme/app:main.go:12:8')).toBe('env 12:8')
+  })
   it('names a picture by its content, the same rows again the same', () => {
     const rows = [{ src_id: 'host:a', dst_id: 'fn:acme/app:f.go:h:1', rel: 'routes' }]
     const a = layout(rows, { src: 'src_id', dst: 'dst_id', rel: 'rel' })

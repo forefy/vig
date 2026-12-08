@@ -27,12 +27,14 @@ import type { Cols, Graph as Picture, GraphNode, Kind } from './graph'
 // Grey is the picture: what a thing is reads from its label, not a hue.
 // A function, a host or an entry is the foreground, a call or a value a
 // step down, a variable or a body fainter; every edge is grey until it is
-// hovered or picked. A sink is red, as everywhere.
+// hovered or picked. A sink is red, as everywhere, and a source, where
+// untrusted input starts, is the caution tone.
 const TONE: Record<Kind, { fill: string; text: string }> = {
   host: { fill: 'fill-foreground', text: 'text-foreground' },
   subdomain: { fill: 'fill-muted-foreground', text: 'text-muted-foreground' },
   resource: { fill: 'fill-muted-foreground', text: 'text-muted-foreground' },
   sink: { fill: 'fill-bad', text: 'text-bad' },
+  source: { fill: 'fill-warn', text: 'text-warn' },
   body: { fill: 'fill-faint', text: 'text-muted-foreground' },
   repo: { fill: 'fill-foreground', text: 'text-foreground' },
   function: { fill: 'fill-foreground', text: 'text-foreground' },
@@ -45,6 +47,9 @@ const TONE: Record<Kind, { fill: string; text: string }> = {
   param: { fill: 'fill-muted-foreground', text: 'text-muted-foreground' },
   node: { fill: 'fill-foreground', text: 'text-foreground' },
 }
+
+// The kinds that keep their tone when touched or in the shadows.
+const TONED = new Set<Kind>(['sink', 'source'])
 
 // The result's own edges read in the foreground, a second relation a step
 // down and long-dashed, any further one dotted; a sink's edge is red. A
@@ -707,7 +712,7 @@ function Network({ g, onExpand, place }: { g: Picture; onExpand?: (id: string) =
                   >
                     <title>{n.id}</title>
                     {reach > size && <circle r={reach} fill="transparent" />}
-                    <circle r={size} vectorEffect="non-scaling-stroke" className={cn(hit && n.kind !== 'sink' ? 'fill-foreground' : n.shadow && n.kind !== 'sink' ? 'fill-faint' : TONE[n.kind].fill, on ? 'stroke-foreground' : hit && 'stroke-foreground')} strokeWidth={1.5} data-touched={hit || undefined} />
+                    <circle r={size} vectorEffect="non-scaling-stroke" className={cn(hit && !TONED.has(n.kind) ? 'fill-foreground' : n.shadow && !TONED.has(n.kind) ? 'fill-faint' : TONE[n.kind].fill, on ? 'stroke-foreground' : hit && 'stroke-foreground')} strokeWidth={1.5} data-touched={hit || undefined} />
                   </g>
                 )
               })}

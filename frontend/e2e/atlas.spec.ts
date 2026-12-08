@@ -182,7 +182,7 @@ test('the page scrolls over a graph until the frame is pressed, and a node opens
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page)
   await page.getByTitle('mattermost/mattermost-plugin-github').click()
-  await drawn(page, 'an input reaching a sink', 'flows')
+  await drawn(page, 'an input reaching a sink', 'reaches')
   const svg = page.getByRole('group', { name: 'The result as a graph' })
   await expect(svg).toBeVisible()
   // The frame is measured once the relations around the result are in,
@@ -234,7 +234,7 @@ test('a pan taken right after picking a build survives the scope settling', asyn
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page)
   await page.getByTitle('mattermost/mattermost-plugin-github').click()
-  await drawn(page, 'an input reaching a sink', 'flows')
+  await drawn(page, 'an input reaching a sink', 'reaches')
   const svg = page.getByRole('group', { name: 'The result as a graph' })
   await expect(svg).toBeVisible()
   const transform = async () => (await svg.locator('> g').getAttribute('transform'))!
@@ -272,7 +272,7 @@ test.describe('dark scheme', () => {
     expect(lum(bg)).toBeLessThan(0.2)
     expect(lum(fg)).toBeGreaterThan(0.7)
     await page.getByTitle('mattermost/mattermost-plugin-github').click()
-    await drawn(page, 'an input reaching a sink', 'flows')
+    await drawn(page, 'an input reaching a sink', 'reaches')
     await node(page, 'sink:').dispatchEvent('click')
     const marked = page.locator('pre code span.flex.bg-bad-soft\\/40').first()
     await expect(marked).toBeVisible({ timeout: 30_000 })
@@ -328,7 +328,7 @@ test.describe('touch and trackpad', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await open(page)
     await page.getByTitle('mattermost/mattermost-plugin-github').click()
-    await drawn(page, 'an input reaching a sink', 'flows')
+    await drawn(page, 'an input reaching a sink', 'reaches')
     const svg = page.getByRole('group', { name: 'The result as a graph' })
     await expect(svg).toBeVisible()
     await page.waitForTimeout(2500)
@@ -585,4 +585,39 @@ test('fit pressed before the relations around a result arrive frames them when t
     return [...s.querySelectorAll('g[role=button] circle:last-of-type')].map((c) => c.getBoundingClientRect()).filter((b) => b.left < fr.left - 1 || b.right > fr.right + 1 || b.top < fr.top - 1 || b.bottom > fr.bottom + 1).length
   })
   expect(outside).toBe(0)
+})
+
+test('the side column and the statement fold away for the result, and stay folded', async ({ page }) => {
+  await open(page)
+  const left = async () => (await page.getByText(rows).boundingBox())!.x
+  const before = await left()
+  await page.getByRole('button', { name: 'Hide queries and builds' }).click()
+  await page.getByRole('button', { name: 'Hide the statement' }).click()
+  await expect(page.getByRole('button', { name: 'functions', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'SQL' })).toHaveCount(0)
+  // The result starts further left once the column is a strip, and the
+  // folded box still names what it holds and still runs it.
+  expect(await left()).toBeLessThan(before - 150)
+  await expect(page.getByText('functions', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /^run/ }).click()
+  await expect(page.getByRole('button', { name: /^run/ })).toHaveAttribute('aria-busy', 'false', { timeout: 60_000 })
+  await page.reload()
+  await expect(page.getByText(rows)).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('textbox', { name: 'SQL' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show queries and builds' }).click()
+  await page.getByRole('button', { name: 'Show the statement' }).click()
+  await expect(page.getByRole('button', { name: 'functions', exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'SQL' })).toBeVisible()
+})
+
+test('a way to a sink starts at a source, in the caution tone, and the source opens its code', async ({ page }) => {
+  await open(page)
+  await page.getByTitle('freedomofpress/securedrop').click()
+  await drawn(page, 'shortest way to a sink', 'flows')
+  await expect(page.getByText(/^source \d+$/).first()).toBeVisible()
+  const source = node(page, 'source:request@')
+  await expect(source.locator('circle').last()).toHaveClass(/fill-warn/)
+  await source.dispatchEvent('click')
+  await expect(page.locator('pre code').first()).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('pre code')).toContainText('request')
 })

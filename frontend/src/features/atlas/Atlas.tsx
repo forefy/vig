@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { useSearchParams } from 'react-router'
-import { Download } from 'lucide-react'
+import { ChevronDown, Download, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { $api } from '@/api/hooks'
 import { Page, PageHeader } from '@/app/Shell'
 import { StateBadge, Empty } from '@/components/primitives'
@@ -41,6 +41,29 @@ const ownerOf = (repo: string) => (repo.includes('://') ? repo.slice(0, repo.ind
 // on a narrow one.
 const rail = 'flex min-w-0 gap-1 overflow-x-auto lg:flex-col lg:overflow-visible'
 const chip = 'shrink-0 rounded-sm border border-transparent text-left hover:bg-accent/40 lg:shrink'
+const fold = 'inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent/40 hover:text-foreground'
+
+// A part of the page folded away for room, remembered in this browser.
+function useFolded(key: string): [boolean, () => void] {
+  const [folded, setFolded] = useState(() => {
+    try {
+      return localStorage.getItem(key) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggle = () =>
+    setFolded((v) => {
+      try {
+        if (v) localStorage.removeItem(key)
+        else localStorage.setItem(key, '1')
+      } catch {
+        /* storage may be unavailable */
+      }
+      return !v
+    })
+  return [folded, toggle]
+}
 
 // Sizes in decimal units, as the labels say.
 const fmtBytes = (n: number) => (n < 1e3 ? `${n} B` : n < 1e6 ? `${(n / 1e3).toFixed(1)} KB` : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(2)} GB`)
@@ -178,6 +201,8 @@ function Workbench({ builds, scope, session, onPick }: { builds: IndexBuild[]; s
     if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' })
   }
   const target = scope?.audit_id ?? null
+  // The side column folds to a strip, so the graph takes the width.
+  const [side, toggleSide] = useFolded('vig.atlas.side')
   useEffect(() => {
     if (!session) return
     let live = true
@@ -197,12 +222,20 @@ function Workbench({ builds, scope, session, onPick }: { builds: IndexBuild[]; s
     }
   }, [session, target])
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-7">
-      <aside className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:gap-3.5 lg:overflow-y-auto">
-        <Queries sql={sql} onPick={pickQuery} />
-        <Builds builds={builds} repos={repos} picked={target} onPick={onPick} />
-        {session ? <Tables session={session} scoped={scoped} /> : <SkeletonRows rows={4} />}
-      </aside>
+    <div className={cn('grid items-start gap-4 lg:gap-7', side ? 'lg:grid-cols-[1.5rem_minmax(0,1fr)] lg:gap-4' : 'lg:grid-cols-[280px_minmax(0,1fr)]')}>
+      {side ? (
+        <aside className="flex min-w-0 lg:sticky lg:top-4">
+          <button type="button" onClick={toggleSide} aria-expanded={false} aria-label="Show queries and builds" title="Show queries and builds" className={fold}>
+            <PanelLeftOpen className="size-4" aria-hidden="true" />
+          </button>
+        </aside>
+      ) : (
+        <aside className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:gap-3.5 lg:overflow-y-auto">
+          <Queries sql={sql} onPick={pickQuery} onFold={toggleSide} />
+          <Builds builds={builds} repos={repos} picked={target} onPick={onPick} />
+          {session ? <Tables session={session} scoped={scoped} /> : <SkeletonRows rows={4} />}
+        </aside>
+      )}
       <div ref={bench} className="min-w-0 scroll-mt-4">
         <Console session={session} scope={scope} sql={sql} onSql={setSql} tick={tick} />
       </div>
@@ -251,10 +284,15 @@ function Builds({ builds, repos, picked, onPick }: { builds: IndexBuild[]; repos
 
 // The statements to start from, one line each; a press fills the box and
 // runs it, and the one the box holds stays pressed.
-function Queries({ sql, onPick }: { sql: string; onPick: (sql: string) => void }) {
+function Queries({ sql, onPick, onFold }: { sql: string; onPick: (sql: string) => void; onFold: () => void }) {
   return (
     <div className="min-w-0 rounded-md border border-border bg-card/50 px-3.5 py-2.5 lg:py-3">
-      <span className="label-caps">queries · {STARTERS.length}</span>
+      <div className="flex items-center gap-2">
+        <span className="label-caps">queries · {STARTERS.length}</span>
+        <button type="button" onClick={onFold} aria-expanded={true} aria-label="Hide queries and builds" title="Hide queries and builds" className={cn(fold, '-my-1 -mr-1.5 ml-auto')}>
+          <PanelLeftClose className="size-4" aria-hidden="true" />
+        </button>
+      </div>
       <div className={cn(rail, 'mt-2 lg:gap-0.5')}>
         {STARTERS.map((s) => (
           <button key={s.label} type="button" onClick={() => onPick(s.sql)} aria-pressed={s.sql === sql} className={cn(chip, 'px-2 py-1 font-mono text-[12px] whitespace-nowrap text-muted-foreground hover:text-foreground', s.sql === sql && 'border-border bg-accent/60 text-foreground')}>
@@ -488,12 +526,18 @@ function Console({ session, scope, sql, onSql, tick }: { session: Session | null
   }
 
   const rows = result?.rows.slice(0, ROW_CAP) ?? []
+  // The box folds to its header, so the result sits higher.
+  const [box, toggleBox] = useFolded('vig.atlas.sql')
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="overflow-hidden rounded-md border border-border bg-card/50">
         <div className="relative flex flex-wrap items-center gap-2 border-b border-border bg-muted px-3 py-1.5">
+          <button type="button" onClick={toggleBox} aria-expanded={!box} aria-label={box ? 'Show the statement' : 'Hide the statement'} title={box ? 'Show the statement' : 'Hide the statement'} className={cn(fold, '-ml-1.5')}>
+            <ChevronDown className={cn('size-4 transition-transform', box && '-rotate-90')} aria-hidden="true" />
+          </button>
           <span className="label-caps">sql</span>
           <span className="font-mono text-[11px] text-faint">{running && ranOn !== null ? ranOn : scope ? scope.repo : 'all builds'}</span>
+          {box && <span className="min-w-0 flex-1 basis-24 truncate font-mono text-[11px] text-muted-foreground">{gist(sql)}</span>}
           <Button size="sm" onClick={() => void run(sql)} disabled={!session || !sql.trim()} aria-busy={running} className="ml-auto gap-2">
             run
             <span className="inline-flex w-7 justify-center">
@@ -517,7 +561,7 @@ function Console({ session, scope, sql, onSql, tick }: { session: Session | null
             </div>
           )}
         </div>
-        <SqlEditor value={sql} onChange={onSql} onRun={() => void run(sql)} />
+        {!box && <SqlEditor value={sql} onChange={onSql} onRun={() => void run(sql)} />}
       </div>
 
       {slow && !result && !error && <SkeletonRows rows={6} />}
@@ -616,4 +660,12 @@ function Console({ session, scope, sql, onSql, tick }: { session: Session | null
       )}
     </div>
   )
+}
+
+// gist is a folded statement in one line: its first line that is not a
+// comment, or the starter's name when a starter holds it.
+function gist(sql: string): string {
+  const starter = STARTERS.find((s) => s.sql === sql)
+  if (starter) return starter.label
+  return sql.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('--')) ?? ''
 }

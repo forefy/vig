@@ -2554,6 +2554,11 @@ export interface components {
             readonly $schema?: string;
             /** @description Optional. Finding id in the previous report this continues */
             carried_from_id?: string;
+            /**
+             * @description Recommended. What kind of harm the finding is: privesc (an attacker gains privilege through the product's own flow), availability (the product breaks access), integrity (the product's own output cannot be trusted), delivery (the product delivers attacker content as the vendor's own), disclosure (data reaches unintended readers). Shown to every reader
+             * @enum {string}
+             */
+            class?: "privesc" | "availability" | "integrity" | "delivery" | "disclosure";
             /** @description Required. Plain text for a reader in a hurry: blank lines separate short paragraphs, lines starting with '- ' are bullets, backticks mark code, files, functions and errors, [[Title of another finding]] links to it. No paragraph over 600 characters; three or four blocks at most */
             description: string;
             /** @description Recommended. What established the finding beyond reading the code */

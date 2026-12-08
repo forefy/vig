@@ -9,6 +9,11 @@ describe('placeOf', () => {
     expect(placeOf('fn:acme/app:server/api.go:p.(*Plugin).get:9')).toMatchObject({ path: 'server/api.go', from: 9 })
     expect(placeOf('var:acme/app:server/api.go#errors')).toMatchObject({ kind: 'code', repo: 'acme/app', path: 'server/api.go', from: 0, flowsOf: 'var:acme/app:server/api.go#errors' })
   })
+  it('places a source where the value it wraps is', () => {
+    expect(placeOf('source:request@var:acme/app:server/api.go:get:10#r')).toEqual(placeOf('var:acme/app:server/api.go:get:10#r'))
+    expect(placeOf('source:env@call:acme/app:main.go:12:8')).toMatchObject({ kind: 'code', repo: 'acme/app', path: 'main.go', marks: [12] })
+    expect(placeOf('source:request')).toBeNull()
+  })
   it('reads a call, a sink and a literal into lines around them', () => {
     expect(placeOf('call:acme/app:server/api.go:35:4')).toMatchObject({ kind: 'code', repo: 'acme/app', path: 'server/api.go', from: 27, to: 43, marks: [35], tone: 'ok' })
     expect(placeOf('call:db.Query@server/db.go:5')).toMatchObject({ kind: 'code', path: 'server/db.go', from: 1, to: 13, marks: [5] })

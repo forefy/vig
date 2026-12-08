@@ -144,6 +144,14 @@ function Rerate({ finding, onSeverity }: { finding: Finding; onSeverity: (f: Fin
   )
 }
 
+const classState: Record<string, 'bad' | 'warn' | 'neutral'> = {
+  privesc: 'bad',
+  availability: 'warn',
+  integrity: 'warn',
+  delivery: 'warn',
+  disclosure: 'neutral',
+}
+
 const exploitableState: Record<string, 'bad' | 'warn' | 'neutral'> = {
   anyone: 'bad',
   any_user: 'bad',
@@ -324,9 +332,26 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref }: { repo
   useEffect(() => {
     if (landed.current || atOrdinal === null) return
     landed.current = true
-    const el = document.getElementById(atKey ? `f-${atOrdinal}-steps` : `f-${atOrdinal}`) ?? document.getElementById(`f-${atOrdinal}`)
-    if (!el) return
-    el.scrollIntoView({ block: 'start' })
+    const container = document.getElementById(atKey ? `f-${atOrdinal}-steps` : `f-${atOrdinal}`) ?? document.getElementById(`f-${atOrdinal}`)
+    if (!container) return
+    // The chain container holds the tab bar plus the open panel: scrolling the
+    // container to the top lands the tab bar at the top and the panel below it.
+    // With a step key, land on the open panel itself, offset by the tab bar's
+    // height so the key's own tab stays visible above it.
+    let tries = 0
+    const align = () => {
+      const panel = atKey ? container.querySelector(`[data-step-panel="${atKey}"]`) : null
+      const el = panel ?? container
+      const tabs = container.querySelector('[role="tablist"]')
+      const offset = panel && tabs ? tabs.getBoundingClientRect().height + 8 : 0
+      window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - offset })
+      const top = Math.round(el.getBoundingClientRect().top)
+      if (Math.abs(top - offset) > 1 && tries++ < 30) requestAnimationFrame(align)
+    }
+    align()
+    // Images load after this run and shift the layout: re-align until stable.
+    setTimeout(() => { tries = 0; align() }, 350)
+    setTimeout(() => { tries = 0; align() }, 900)
     setActive(atOrdinal)
   }, [atOrdinal, atKey])
   // The finding whose exhaustion items are open under its header.
@@ -457,6 +482,15 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref }: { repo
                               <StateBadge state="neutral" className="h-5 px-1.5 text-[10.5px]" tip={programTip(reportPin, f.location.program_id, words)}>{f.location.program_id}</StateBadge>
                             </FactRow>
                           )}
+                        </FactGroup>
+                      )}
+                      {f.class && (
+                        <FactGroup label="class" dense>
+                          <FactRow dense>
+                            <StateBadge state={classState[f.class] ?? 'neutral'} className="h-5 px-1.5 text-[10.5px]">
+                              {words.class[f.class] ?? f.class.replace(/_/g, ' ')}
+                            </StateBadge>
+                          </FactRow>
                         </FactGroup>
                       )}
                       {f.exploitable_by && f.exploitable_by.length > 0 && (

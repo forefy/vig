@@ -368,11 +368,39 @@ func (v *Visual) Normalize() error {
 	return nil
 }
 
+// FindingClass says what kind of harm a finding is, so a report can fold
+// by the shape of the damage rather than by actor or component. It is not a
+// severity: a lockout and a privesc of the same grade are different classes.
+type FindingClass string
+
+const (
+	ClassPrivesc      FindingClass = "privesc"      // an attacker reaches a higher privilege through the product's own flow
+	ClassAvailability FindingClass = "availability" // the product breaks access: lockout, bricked service or host
+	ClassIntegrity    FindingClass = "integrity"    // the product's own output cannot be trusted: false PASS, false success, forged verdict
+	ClassDelivery     FindingClass = "delivery"     // the product delivers attacker content as the vendor's own
+	ClassDisclosure   FindingClass = "disclosure"   // data reaches readers it was not meant for
+)
+
+var findingClasses = []FindingClass{ClassPrivesc, ClassAvailability, ClassIntegrity, ClassDelivery, ClassDisclosure}
+
+// classLadder is the display order of the classes on a report.
+var classLadder = []FindingClass{ClassPrivesc, ClassAvailability, ClassIntegrity, ClassDelivery, ClassDisclosure}
+
+func validFindingClass(c FindingClass) bool {
+	for _, v := range findingClasses {
+		if v == c {
+			return true
+		}
+	}
+	return false
+}
+
 // Finding is one issue in a report.
 type Finding struct {
 	ID                  string           `json:"id,omitempty" doc:"Server-assigned finding id, present on stored reports"`
 	Ordinal             int              `json:"ordinal" minimum:"1" doc:"Required."`
 	Severity            Severity         `json:"severity" enum:"critical,high,medium,low,info" doc:"Required."`
+	Class               FindingClass     `json:"class,omitempty" enum:"privesc,availability,integrity,delivery,disclosure" doc:"Recommended. What kind of harm the finding is: privesc (an attacker gains privilege through the product's own flow), availability (the product breaks access), integrity (the product's own output cannot be trusted), delivery (the product delivers attacker content as the vendor's own), disclosure (data reaches unintended readers). Shown to every reader"`
 	Title               string           `json:"title" minLength:"3" maxLength:"140" doc:"Required."`
 	Location            Location         `json:"location" doc:"Required."`
 	Description         string           `json:"description" minLength:"1" doc:"Required. Plain text for a reader in a hurry: blank lines separate short paragraphs, lines starting with '- ' are bullets, backticks mark code, files, functions and errors, [[Title of another finding]] links to it. No paragraph over 600 characters; three or four blocks at most"`

@@ -91,6 +91,7 @@ export function FindingCode({ finding, visualSrc, pin, links, open, onOpen, id }
       )}
       {/* The item's body: one bounded block carrying its mark. */}
       <div
+        data-step-panel={stepKey(step)}
         className={cn(
           'flex flex-col gap-3',
           multi && 'rounded-md border p-3',

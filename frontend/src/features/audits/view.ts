@@ -21,6 +21,7 @@ export function facetsOf(findings: Finding[], words: ChainWords): Facet[] {
   const statuses = ['open', 'acknowledged', 'fixed', 'disputed'] as const
   // Least to most privileged, so the chips read as a ladder.
   const exploit = ['anyone', 'any_user', 'any_signer', 'account_owner', 'api_key', 'internal_network', 'contributor', 'pipeline', 'internal', 'admin', 'upgrade_authority', 'other_program', 'none']
+  const classes = ['privesc', 'availability', 'integrity', 'delivery', 'disclosure'] as const
   const short = (p: string) => p.slice(p.lastIndexOf('/') + 1)
   // A file chip shows the base name. When base names collide across the
   // report, the nearest directory that differs is shown beside it, so five
@@ -39,6 +40,7 @@ export function facetsOf(findings: Finding[], words: ChainWords): Facet[] {
   }
   return [
     facet('severity', 'severity', (f) => f.severity, (v) => v, order, true),
+    facet('class', 'class', (f) => f.class ?? 'unset', (v) => words.class[v] ?? v, [...classes, 'unset'], true),
     facet('status', 'status', (f) => f.status, (v) => v, statuses),
     // A finding counts under every actor that can reach it.
     countMultiFacet(findings, 'exploitable', 'exploitable by', (f) => (f.exploitable_by?.length ? f.exploitable_by : ['unset']), (v) => words.exploitable[v] ?? v, [...exploit, 'unset']),

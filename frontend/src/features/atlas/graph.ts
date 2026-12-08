@@ -9,7 +9,7 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY
 // or `dst_label`, when the statement gives one, names the node instead of
 // its id.
 
-export type Kind = 'function' | 'sink' | 'call' | 'var' | 'ret' | 'host' | 'subdomain' | 'resource' | 'body' | 'repo' | 'literal' | 'entry' | 'value' | 'param' | 'node'
+export type Kind = 'function' | 'source' | 'sink' | 'call' | 'var' | 'ret' | 'host' | 'subdomain' | 'resource' | 'body' | 'repo' | 'literal' | 'entry' | 'value' | 'param' | 'node'
 
 export type Point = { x: number; y: number }
 // A node from the result, or a shadow: one the result does not name but
@@ -135,6 +135,7 @@ export function idsOf(r: Record<string, unknown>, cols: Cols): string[] {
 
 const PREFIX: [string, Kind][] = [
   ['fn:', 'function'],
+  ['source:', 'source'],
   ['sink:', 'sink'],
   ['call:', 'call'],
   ['var:', 'var'],
@@ -162,6 +163,11 @@ export function labelOf(id: string): string {
   const kind = kindOf(id)
   const rest = id.slice(id.indexOf(':') + 1)
   switch (kind) {
+    // `source:<kind>@<id>`: what kind of input it is, then what it is.
+    case 'source': {
+      const at = rest.indexOf('@')
+      return at > 0 ? `${rest.slice(0, at)} ${labelOf(rest.slice(at + 1))}` : rest
+    }
     case 'function': {
       const parts = rest.split(':')
       return parts.length >= 2 ? `${parts[parts.length - 2]}:${parts[parts.length - 1]}` : rest

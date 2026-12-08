@@ -23,6 +23,8 @@ export type ChainWords = {
   recorded: string
   drift: string
   exploitable: Record<string, string>
+  // What kind of harm a finding is, independent of who reaches it.
+  class: Record<string, string>
 }
 
 export function chainWords(adapter: Adapter): ChainWords {
@@ -70,6 +72,14 @@ export function chainWords(adapter: Adapter): ChainWords {
       upgrade_authority: web ? 'platform operator' : evm ? 'upgrade admin' : 'upgrade authority',
       other_program: web ? 'another service' : evm ? 'other contract' : 'other program',
       none: 'no one',
+    },
+    class: {
+      privesc: 'privilege escalation',
+      availability: 'availability',
+      integrity: 'integrity',
+      delivery: 'delivery',
+      disclosure: 'disclosure',
+      unset: 'unset',
     },
   }
 }

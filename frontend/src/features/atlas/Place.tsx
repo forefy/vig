@@ -60,6 +60,11 @@ export function placeOf(id: string): Place | null {
     return { kind: 'code', repo: parts[0]!, path: parts[1]!, from: Math.max(1, line - AROUND), to: line + AROUND, marks: [line], tone }
   }
   switch (prefix) {
+    // A source is placed where the value it wraps is.
+    case 'source:': {
+      const at = rest.indexOf('@')
+      return at > 0 ? placeOf(rest.slice(at + 1)) : null
+    }
     case 'fn:':
       return fnPlace(rest, {})
     case 'var:': {
