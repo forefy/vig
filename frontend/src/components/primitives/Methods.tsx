@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { FactGroup, FactRow } from './Facts'
 import { StateBadge } from './StateBadge'
 import type { components } from '@/api/client'
@@ -25,19 +26,49 @@ export function MethodsStrip({ methods }: { methods: Methods | null | undefined 
           </span>
         </FactRow>
       )}
-      {(fz || tools.length > 0) && (
+      {fz && (
         <FactRow kind="tools">
           <span className="flex flex-wrap items-center gap-1.5">
-            {fz && <StateBadge state={fz.crashes > 0 ? 'warn' : 'neutral'} tip={campaign(fz)}>{fz.tool}</StateBadge>}
-            {/* Every named tool the work went through; what each was used for is on hover. */}
-            {tools.map((t) => (
-              <StateBadge key={t.name} state="neutral" tip={t.did || undefined}>{t.name}</StateBadge>
-            ))}
+            <StateBadge state={fz.crashes > 0 ? 'warn' : 'neutral'} tip={campaign(fz)}>{fz.tool}</StateBadge>
           </span>
+        </FactRow>
+      )}
+      {/* The named tools the work went through, one a line: its own icon,
+          its name linking to it, and what it was used for. */}
+      {tools.length > 0 && (
+        <FactRow kind="tools">
+          <ul className="flex flex-col gap-1.5">
+            {tools.map((t) => (
+              <li key={t.name} className="grid grid-cols-[1rem_minmax(0,14rem)_minmax(0,1fr)] items-baseline gap-x-2.5 text-[12.5px] max-sm:grid-cols-[1rem_minmax(0,1fr)]">
+                <ToolIcon url={t.url ?? undefined} />
+                {t.url ? (
+                  <a href={t.url} target="_blank" rel="noreferrer" className="truncate font-mono text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground">{t.name}</a>
+                ) : (
+                  <span className="truncate font-mono text-foreground">{t.name}</span>
+                )}
+                {t.did && <span className="text-muted-foreground max-sm:col-start-2">{t.did}</span>}
+              </li>
+            ))}
+          </ul>
         </FactRow>
       )}
     </FactGroup>
   )
+}
+
+// A tool's icon, asked of a public icon index by host name alone, since many
+// sites refuse to serve their own icon to another page. One that never
+// loads leaves its place empty, so the names stay in a column.
+function ToolIcon({ url }: { url?: string }) {
+  const [failed, setFailed] = useState(false)
+  let host = ''
+  try {
+    host = new URL(url ?? '').hostname
+  } catch {
+    // no address, no icon
+  }
+  if (!host || failed) return <span className="size-4" aria-hidden="true" />
+  return <img src={`https://icons.duckduckgo.com/ip3/${host}.ico`} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="mt-px size-4 self-start rounded-sm" />
 }
 
 // The campaign, for the tool's tooltip.

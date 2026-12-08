@@ -617,7 +617,7 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref }: { repo
                   </div>
                 )}
                 <div className="flex flex-col gap-1.5">
-                  <span className="label-caps text-ok">fix</span>
+                  <span className="label-caps text-ok">{words.chain.fix}</span>
                   <Prose
                     text={f.fix}
                     bullets

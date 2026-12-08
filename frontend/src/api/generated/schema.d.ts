@@ -3149,7 +3149,7 @@ export interface components {
             onchain: boolean;
             /** @description Source was read and reasoned about */
             static: boolean;
-            /** @description The named tools the work was read through, one entry each: an explorer, a label service, a tracer. Shown on the report as a row of names */
+            /** @description The named tools the work was read through, one entry each: an explorer, a label service, a tracer. Tools only, not data sources. Shown on the report as a list: icon, name, what it did */
             tools?: components["schemas"]["Tool"][] | null;
         };
         NodeMinute: {
@@ -4207,10 +4207,15 @@ export interface components {
             volume: string;
         };
         Tool: {
-            /** @description What it was used for in this work, one sentence; shown on hover */
+            /** @description What it was used for in this work, one sentence, shown beside the name */
             did?: string;
             /** @description The tool's own name, e.g. Arkham, MistTrack, Etherscan */
             name: string;
+            /**
+             * Format: uri
+             * @description The tool's public address, when it has one; its name links there and its icon is read from that origin
+             */
+            url?: string;
         };
         TotpCodeInBody: {
             /**

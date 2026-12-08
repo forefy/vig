@@ -539,7 +539,7 @@ type Methods struct {
 	OnChain  bool     `json:"onchain" doc:"Live accounts or transactions were inspected"`
 	Live     bool     `json:"live,omitempty" doc:"The running target was probed and observed, not just its source"`
 	Fuzzing  *Fuzzing `json:"fuzzing,omitempty"`
-	Tools    []Tool   `json:"tools,omitempty" maxItems:"60" doc:"The named tools the work was read through, one entry each: an explorer, a label service, a tracer. Shown on the report as a row of names"`
+	Tools    []Tool   `json:"tools,omitempty" maxItems:"60" doc:"The named tools the work was read through, one entry each: an explorer, a label service, a tracer. Tools only, not data sources. Shown on the report as a list: icon, name, what it did"`
 }
 
 // Tool is one named tool a report's work went through and what it was
@@ -547,7 +547,8 @@ type Methods struct {
 // for some by name.
 type Tool struct {
 	Name string `json:"name" minLength:"2" maxLength:"60" doc:"The tool's own name, e.g. Arkham, MistTrack, Etherscan"`
-	Did  string `json:"did,omitempty" maxLength:"240" doc:"What it was used for in this work, one sentence; shown on hover"`
+	URL  string `json:"url,omitempty" format:"uri" maxLength:"200" doc:"The tool's public address, when it has one; its name links there and its icon is read from that origin"`
+	Did  string `json:"did,omitempty" maxLength:"240" doc:"What it was used for in this work, one sentence, shown beside the name"`
 }
 
 // Fuzzing is one campaign's numbers.

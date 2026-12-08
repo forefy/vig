@@ -29,7 +29,7 @@ export type ChainWords = {
   // The three items around a finding's steps. An audit reproduces a flaw:
   // how the code is used, what it should guarantee, what breaks. A trace
   // reports a discovery: what the reader knew, what is new, what it opens.
-  chain: { use: string; expected: string; impact: string }
+  chain: { use: string; expected: string; impact: string; fix: string }
 }
 
 export function chainWords(adapter: Adapter): ChainWords {
@@ -47,7 +47,7 @@ export function chainWords(adapter: Adapter): ChainWords {
     web,
     repo,
     trace,
-    chain: trace ? { use: 'already known', expected: 'what is new', impact: 'what it opens' } : { use: 'normal use', expected: 'expected', impact: 'impact' },
+    chain: trace ? { use: 'already known', expected: 'what is new', impact: 'what it opens', fix: 'recommendation' } : { use: 'normal use', expected: 'expected', impact: 'impact', fix: 'fix' },
     program: trace ? 'subject' : web ? 'host' : evm ? 'contract' : repo ? 'package' : 'program',
     programs: trace ? 'subjects' : web ? 'hosts' : evm ? 'contracts' : repo ? 'packages' : 'programs',
     instruction: web ? 'route' : evm || repo ? 'function' : 'instruction',
