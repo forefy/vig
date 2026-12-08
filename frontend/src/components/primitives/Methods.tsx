@@ -42,21 +42,21 @@ export function MethodsStrip({ methods }: { methods: Methods | null | undefined 
           its name linking to it, and what it was used for. */}
       {tools.length > 0 && (
         <FactRow kind="tools">
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex w-full min-w-0 flex-col gap-1">
             {(open ? tools : tools.slice(0, TOOLS_SHOWN)).map((t) => (
-              <li key={t.name} className="grid grid-cols-[1rem_minmax(0,14rem)_minmax(0,1fr)] items-baseline gap-x-2.5 text-[12.5px] max-sm:grid-cols-[1rem_minmax(0,1fr)]">
+              <li key={t.name} className="grid grid-cols-[1rem_minmax(0,14rem)_minmax(0,1fr)] items-center gap-x-2.5 text-[12.5px] leading-5 max-sm:grid-cols-[1rem_minmax(0,1fr)]">
                 <ToolIcon url={t.url ?? undefined} name={t.name} />
                 {t.url ? (
                   <a href={t.url} target="_blank" rel="noreferrer" className="truncate font-mono text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground">{t.name}</a>
                 ) : (
                   <span className="truncate font-mono text-foreground">{t.name}</span>
                 )}
-                {t.did && <span className="text-muted-foreground max-sm:col-start-2">{t.did}</span>}
+                {t.did && <span title={t.did} className="truncate text-muted-foreground max-sm:col-start-2 max-sm:whitespace-normal">{t.did}</span>}
               </li>
             ))}
           </ul>
           {tools.length > TOOLS_SHOWN && (
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-2 font-mono text-[11.5px] text-muted-foreground underline decoration-border underline-offset-2 hover:text-foreground">
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-1.5 self-start pl-[1.625rem] font-mono text-[11.5px] text-muted-foreground underline decoration-border underline-offset-2 hover:text-foreground">
               {open ? 'show less' : `show ${tools.length - TOOLS_SHOWN} more`}
             </button>
           )}
@@ -69,7 +69,7 @@ export function MethodsStrip({ methods }: { methods: Methods | null | undefined 
 // A tool's icon, asked of a public icon index by host name alone, since many
 // sites refuse to serve their own icon to another page. One that never
 // loads leaves its place empty, so the names stay in a column.
-function ToolIcon({ url, name = '', className = 'mt-px size-4 self-start' }: { url?: string; name?: string; className?: string }) {
+function ToolIcon({ url, name = '', className = 'size-4 self-center' }: { url?: string; name?: string; className?: string }) {
   const [failed, setFailed] = useState(false)
   let host = ''
   try {
