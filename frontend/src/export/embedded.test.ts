@@ -16,6 +16,11 @@ describe('readEmbedded', () => {
     const got = readEmbedded(page(JSON.stringify({ report: { document: { findings: [] } }, visuals: { a: { mime: 'image/png', data: 'AA==' } } })))
     expect(got?.visuals.a?.mime).toBe('image/png')
   })
+  it('reads the icons the file carries, and none from an older file', () => {
+    const report = { document: { findings: [] } }
+    expect(readEmbedded(page(JSON.stringify({ report, icons: { 'arkm.com': 'data:image/x-icon;base64,AA==' } })))?.icons['arkm.com']).toContain('data:image')
+    expect(readEmbedded(page(JSON.stringify({ report })))?.icons).toEqual({})
+  })
   it('gives nothing for a file without data or with broken data', () => {
     expect(readEmbedded(document.implementation.createHTMLDocument('t'))).toBeNull()
     expect(readEmbedded(page('{'))).toBeNull()

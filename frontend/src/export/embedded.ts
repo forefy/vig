@@ -3,8 +3,9 @@ import type { components } from '@/api/client'
 type Report = components['schemas']['Report']
 
 // What the server writes into an exported file: the report as the page
-// gets it, and each attachment's bytes in base64 under its id.
-export type Embedded = { report: Report; visuals: Record<string, { mime: string; data: string }> }
+// gets it, each attachment's bytes in base64 under its id, and each tool
+// site's icon under its host name.
+export type Embedded = { report: Report; visuals: Record<string, { mime: string; data: string }>; icons: Record<string, string> }
 
 export function readEmbedded(doc: Document): Embedded | null {
   const el = doc.getElementById('vig-report')
@@ -12,7 +13,7 @@ export function readEmbedded(doc: Document): Embedded | null {
   try {
     const v = JSON.parse(el.textContent) as Partial<Embedded>
     if (!v.report?.document) return null
-    return { report: v.report, visuals: v.visuals ?? {} }
+    return { report: v.report, visuals: v.visuals ?? {}, icons: v.icons ?? {} }
   } catch {
     return null
   }

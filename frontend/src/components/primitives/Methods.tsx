@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Server, List, ScrollText, Wrench } from 'lucide-react'
 import { FactGroup, FactRow } from './Facts'
 import { StateBadge } from './StateBadge'
+import { embeddedIcon } from './embeddedIcons'
 import type { components } from '@/api/client'
 
 type Methods = components['schemas']['Methods']
@@ -79,11 +80,12 @@ function ToolIcon({ url, name = '', className = 'size-4 self-center' }: { url?: 
   }
   // A tool with no site, or whose icon never loads, gets a plain mark for
   // the kind of thing it is, so no row stands without one.
-  if (!host || failed) {
+  const src = embeddedIcon(host) ?? `https://icons.duckduckgo.com/ip3/${host}.ico`
+  if (!host || failed || !src) {
     const Mark = /node|rpc|indexer/i.test(name) ? Server : /list|label/i.test(name) ? List : /log/i.test(name) ? ScrollText : Wrench
     return <Mark className={`${className} text-muted-foreground`} strokeWidth={1.75} aria-hidden="true" />
   }
-  return <img src={`https://icons.duckduckgo.com/ip3/${host}.ico`} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className={`${className} rounded-sm`} />
+  return <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className={`${className} rounded-sm`} />
 }
 
 // The campaign, for the tool's tooltip.

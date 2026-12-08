@@ -63,10 +63,13 @@ type embeddedVisual struct {
 	Data []byte `json:"data"`
 }
 
-// embedded is what the read view starts from in place of the API.
+// embedded is what the read view starts from in place of the API. Icons
+// holds each tool site's icon under its host name, as an address that
+// carries its own bytes.
 type embedded struct {
 	Report  Report                    `json:"report"`
 	Visuals map[string]embeddedVisual `json:"visuals"`
+	Icons   map[string]string         `json:"icons"`
 }
 
 // htmlExportCap bounds the attachments one file carries; a report past it
@@ -89,7 +92,7 @@ func (d *Deps) htmlFor(ctx context.Context, r store.Report, owner bool, sel sele
 	rep.PublishedSlug = ""
 	rep.IsOwner = false
 	rep.Revisions = nil
-	data := embedded{Report: rep, Visuals: map[string]embeddedVisual{}}
+	data := embedded{Report: rep, Visuals: map[string]embeddedVisual{}, Icons: map[string]string{}}
 	total := 0
 	for _, id := range visualIDs(rep.Document) {
 		v, err := d.Store.GetVisual(ctx, id)
@@ -100,6 +103,9 @@ func (d *Deps) htmlFor(ctx context.Context, r store.Report, owner bool, sel sele
 		total += len(v.Bytes)
 		data.Visuals[id] = embeddedVisual{Mime: v.Mime, Data: v.Bytes}
 	}
+	// The file asks nothing of the network when it is opened.
+	parts.fonts = inlineFonts(ctx, parts.fontTags)
+	data.Icons = fetchIcons(ctx, iconHosts(rep.Document))
 	out, err := composeExport(parts, r.Pin.Repo+" report", data)
 	if err != nil {
 		return nil, huma.Error500InternalServerError("render failed")
@@ -131,13 +137,14 @@ func visualIDs(doc core.FindingsDocument) []string {
 }
 
 // exportParts are the built pieces of the read view: its script, its sheet
-// the script that picks the theme before first paint and the font tags.
+// the script that picks the theme before first paint, the page's font tags
+// and the sheet made from them that carries the faces themselves.
 type exportParts struct {
-	js, css, theme, fonts []byte
+	js, css, theme, fontTags, fonts []byte
 }
 
-// fontLinks finds the page's font tags, so the file is set in the same
-// faces when it is opened online and falls back to the system's offline.
+// fontLinks finds the page's font tags, which name the faces the file is
+// set in; the faces themselves are written into the file.
 var fontLinks = regexp.MustCompile(`(?s)<link\b[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>`)
 
 func readExportParts(staticDir string) (exportParts, error) {
@@ -152,7 +159,7 @@ func readExportParts(staticDir string) (exportParts, error) {
 	// The theme script is small and optional: without it the file opens dark.
 	p.theme, _ = os.ReadFile(filepath.Join(staticDir, "theme.js"))
 	if index, err := os.ReadFile(filepath.Join(staticDir, "index.html")); err == nil {
-		p.fonts = bytes.Join(fontLinks.FindAll(index, -1), []byte("\n"))
+		p.fontTags = bytes.Join(fontLinks.FindAll(index, -1), []byte("\n"))
 	}
 	return p, nil
 }
@@ -166,7 +173,7 @@ func composeExport(p exportParts, title string, data embedded) ([]byte, error) {
 		return nil, err
 	}
 	var b bytes.Buffer
-	b.Grow(len(payload) + len(p.js) + len(p.css) + 2048)
+	b.Grow(len(payload) + len(p.js) + len(p.css) + len(p.fonts) + 2048)
 	b.WriteString("<!doctype html>\n<html lang=\"en\" class=\"dark\">\n<head>\n<meta charset=\"UTF-8\" />\n")
 	b.WriteString("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n")
 	b.WriteString("<meta name=\"color-scheme\" content=\"dark light\" />\n<meta name=\"robots\" content=\"noindex\" />\n")
@@ -174,8 +181,9 @@ func composeExport(p exportParts, title string, data embedded) ([]byte, error) {
 	b.WriteString("<link rel=\"icon\" href=\"data:,\" />\n")
 	b.WriteString("<title>" + html.EscapeString(title) + "</title>\n")
 	if len(p.fonts) > 0 {
-		b.Write(p.fonts)
-		b.WriteString("\n")
+		b.WriteString("<style>")
+		b.Write(bytes.ReplaceAll(p.fonts, []byte("</style"), []byte(`<\/style`)))
+		b.WriteString("</style>\n")
 	}
 	if len(p.theme) > 0 {
 		b.WriteString("<script>")
