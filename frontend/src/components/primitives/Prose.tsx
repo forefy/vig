@@ -22,12 +22,16 @@ const linkKey = (title: string) => title.trim().toLowerCase().split(/\s+/).join(
 // Finding prose is plain text with light structure: blank lines separate
 // paragraphs, lines starting with "- " are bullets, backticks mark code,
 // a ``` fence holds a code block, [[Title of another finding]] links to
-// it, and anything that looks like a source path is set as one. A fix is
+// it, [words](https://address) links to a public page, and anything that
+// looks like a source path is set as one. A fix is
 // the same text in a stricter shape: every line a bullet, and a fence
 // right after a bullet is the definite fix for it (the correct code, the
 // exact header value), shown nested under it.
 const pathRE = /((?:[\w.-]+\/)*[\w.-]+\.(?:sol|rs|ts|tsx|js|go|toml|json|md)(?::\d+(?:-\d+)?)?)/g
 const linkRE = /(\[\[[^[\]\n]+\]\])/g
+// [words](https://address) links the words to a public page. Mirrors
+// core.StripWebLinks: https only, anything else stays as written.
+const webRE = /(\[[^[\]\n]+\]\(https:\/\/[^\s()]+\))/g
 function inline(text: string, key: string, links?: LinkTarget[]) {
   return text.split(/(`[^`]+`)/g).flatMap((part, i) => {
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
@@ -47,9 +51,19 @@ function inline(text: string, key: string, links?: LinkTarget[]) {
           </a>,
         ]
       }
-      return piece.split(pathRE).map((seg, j) =>
-        j % 2 === 1 ? <code key={`${key}-${i}-${k}-${j}`} className="rounded-sm bg-secondary px-1 py-0.5 font-mono text-[12.5px] text-foreground">{seg}</code> : seg,
-      )
+      return piece.split(webRE).flatMap((run, w) => {
+        if (w % 2 === 1) {
+          const cut = run.indexOf('](')
+          return [
+            <a key={`${key}-${i}-${k}-w${w}`} href={run.slice(cut + 2, -1)} target="_blank" rel="noreferrer noopener" className="rounded-sm text-foreground underline decoration-muted-foreground/60 underline-offset-2 hover:decoration-foreground">
+              {run.slice(1, cut)}
+            </a>,
+          ]
+        }
+        return run.split(pathRE).map((seg, j) =>
+          j % 2 === 1 ? <code key={`${key}-${i}-${k}-${w}-${j}`} className="rounded-sm bg-secondary px-1 py-0.5 font-mono text-[12.5px] text-foreground">{seg}</code> : seg,
+        )
+      })
     })
   })
 }

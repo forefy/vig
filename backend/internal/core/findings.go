@@ -955,8 +955,8 @@ func proseShape(text string) error {
 		if strings.HasPrefix(b.Text, "- ") {
 			continue
 		}
-		if len(b.Text) > proseParagraphMax {
-			return fmt.Errorf("a paragraph is %d characters; keep each under %d, split with a blank line or use '- ' bullets", len(b.Text), proseParagraphMax)
+		if n := len(StripWebLinks(b.Text)); n > proseParagraphMax {
+			return fmt.Errorf("a paragraph is %d characters; keep each under %d, split with a blank line or use '- ' bullets", n, proseParagraphMax)
 		}
 	}
 	return nil
@@ -1070,6 +1070,7 @@ func DescribeShape(pin Pin) Shape {
 		Optional:    []string{"[[Title of another finding]] in prose, when it has to be read first", "exploit_path (owners only)", "references", "status", "carried_from_id", "report.pin.excluded", "report.known", "report.methods"},
 		Rules: []string{
 			"prose: paragraphs under 600 characters, blank lines between them, '- ' bullets, backticks for identifiers, ``` fences for code (under 2000 characters)",
+			"web links: [words](https://address) in prose links the words to a public page, such as a transaction or a wallet; the address does not count toward a paragraph's length",
 			"fix: every line a '- ' bullet; a fence right after a bullet is its definite code; a fence place is path:line or path:start-end",
 			"links: [[Title of another finding]] in prose is set as a link to it; one to a finding not in the report, or to the finding itself, is dropped and its words kept",
 			"sites: sites_kind is flow or occurrences; each site has file and line_start; at most one attachment per site",

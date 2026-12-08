@@ -63,3 +63,16 @@ func (f *Finding) figureErrors(i int) []string {
 	}
 	return errs
 }
+
+// A web link in prose is [words](https://address): the words are what the
+// reader sees and the address is where they go, for a statement that has
+// a public page behind it, such as a transaction or a wallet. Only https
+// is a link; anything else stays as written.
+
+var webLinkRE = regexp.MustCompile(`\[([^\[\]\n]+)\]\((https://[^\s()]+)\)`)
+
+// StripWebLinks leaves each web link as its words, for measuring prose by
+// what is read and for a rendering that cannot set a link.
+func StripWebLinks(text string) string {
+	return webLinkRE.ReplaceAllString(text, "$1")
+}

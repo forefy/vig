@@ -29,3 +29,11 @@ func TestTraceExhaustion(t *testing.T) {
 		t.Fatalf("a finding with a chain on a step answers the trace's list, got %v", items)
 	}
 }
+
+func TestStripWebLinks(t *testing.T) {
+	got := StripWebLinks("It [sent 9 USDT0](https://arbiscan.io/tx/0xff) to [the hub](http://x.test) and [[Another finding]].")
+	want := "It sent 9 USDT0 to [the hub](http://x.test) and [[Another finding]]."
+	if got != want {
+		t.Fatalf("got %q", got)
+	}
+}
