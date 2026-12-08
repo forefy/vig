@@ -1,4 +1,6 @@
-import { Download, File, FileArchive, FileCode, FileTerminal, FileText, Film } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, Copy, Download, ExternalLink, File, FileArchive, FileCode, FileTerminal, FileText, Film } from 'lucide-react'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import type { components } from '@/api/client'
 
@@ -46,6 +48,96 @@ export function bytes(n: number | undefined): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`
 }
 
+// The picture as a PNG, the one image type every browser takes on the
+// clipboard: a PNG goes as it is, anything else is redrawn first.
+async function pngOf(src: string): Promise<Blob> {
+  const blob = await (await fetch(src)).blob()
+  if (blob.type === 'image/png') return blob
+  const bitmap = await createImageBitmap(blob)
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0)
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no image'))), 'image/png'))
+}
+
+// Whether this browser lets a page put a picture on the clipboard: it has
+// to know how, and it must not have refused this page the permission. A
+// browser that cannot say (Safari, Firefox) is taken to allow it and asked
+// on the gesture.
+function useCanCopy(): boolean {
+  const able = typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.clipboard?.write
+  const [refused, setRefused] = useState(false)
+  useEffect(() => {
+    if (!able || !navigator.permissions?.query) return
+    let live = true
+    navigator.permissions
+      .query({ name: 'clipboard-write' as PermissionName })
+      .then((p) => { if (live) setRefused(p.state === 'denied') })
+      .catch(() => { /* not a permission this browser names */ })
+    return () => { live = false }
+  }, [able])
+  return able && !refused
+}
+
+// A picture in the report: bounded like the player, so a tall capture
+// scrolls the page by a screen at most. A press opens it large over the
+// page; a right click copies it, where the browser allows that, and says
+// so on the picture. Where it does not, the browser's own menu opens.
+function ImagePreview({ visual, src }: { visual: Visual; src: string }) {
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null)
+  const canCopy = useCanCopy()
+  const copy = async () => {
+    try {
+      // The promise goes in unresolved: Safari only takes a write that
+      // starts inside the gesture.
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(src) })])
+      setCopied('yes')
+    } catch {
+      setCopied('no')
+    }
+    setTimeout(() => setCopied(null), 1600)
+  }
+  const onContextMenu = (e: React.MouseEvent) => {
+    if (!canCopy) return
+    e.preventDefault()
+    void copy()
+  }
+  const note = copied && (
+    <span role="status" className="pointer-events-none absolute top-2 left-2 flex items-center gap-1 rounded-sm border border-border bg-popover px-1.5 py-0.5 font-mono text-[11px] text-popover-foreground">
+      {copied === 'yes' ? <><Check className="size-3 text-ok" aria-hidden="true" /> copied</> : 'copy failed'}
+    </span>
+  )
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} onContextMenu={onContextMenu} aria-label={`Open larger: ${visual.caption}`} className="relative w-fit max-w-full cursor-zoom-in rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <img src={src} alt={visual.caption} loading="lazy" className="max-h-[60vh] w-auto max-w-full rounded-md border border-border object-contain" />
+        {!open && note}
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="flex max-h-[96vh] w-fit max-w-[96vw] flex-col gap-2 p-3 sm:max-w-[96vw]">
+          <DialogTitle className="mr-8 text-[12px] font-normal text-muted-foreground">{visual.caption}</DialogTitle>
+          <div className="relative w-fit">
+            <img src={src} alt={visual.caption} onContextMenu={onContextMenu} className="max-h-[calc(96vh-5.5rem)] w-auto max-w-[calc(96vw-1.5rem)] rounded-md border border-border object-contain" />
+            {note}
+          </div>
+          <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+            {canCopy && (
+              <button type="button" onClick={() => void copy()} className="flex items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:text-foreground">
+                <Copy className="size-3" aria-hidden="true" /> copy
+              </button>
+            )}
+            <a href={src} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:text-foreground">
+              <ExternalLink className="size-3" aria-hidden="true" /> full size
+            </a>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 // One attachment as the report shows it: a picture, a player that seeks
 // (the route answers range requests), or a download chip carrying the name,
 // the type and the size. The caption rides under all three.
@@ -55,11 +147,7 @@ export function VisualFigure({ visual, src, number, className }: { visual: Visua
     <figure className={cn('flex flex-col gap-1', className)}>
       {number !== undefined && <span className="num w-fit rounded-sm border px-1.5 text-[11px] text-bad">{number}</span>}
       {kind === 'image' && (
-        // Bounded like the player: a tall capture scrolls the page by a
-        // screen at most, never by the whole image. Click opens it full size.
-        <a href={src} target="_blank" rel="noreferrer" className="w-fit max-w-full">
-          <img src={src} alt={visual.caption} loading="lazy" className="max-h-[60vh] w-auto max-w-full rounded-md border border-border object-contain" />
-        </a>
+        <ImagePreview visual={visual} src={src} />
       )}
       {kind === 'video' && (
         <video
