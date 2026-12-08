@@ -2164,6 +2164,8 @@ export interface components {
             version: string;
         };
         Asked: {
+            /** @description Closed leads that hold the answer when no finding does, by their place in report.closed_leads counted from 1 */
+            closed_leads?: number[] | null;
             /** @description Ordinals of the findings that answer it; each of those findings shows the item as a tag */
             findings?: number[] | null;
             /** @description The item in a few words */

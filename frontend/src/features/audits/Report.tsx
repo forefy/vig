@@ -786,7 +786,7 @@ function ClosedStrip({ leads }: { leads: components['schemas']['ClosedLead'][] }
       {open && (
         <ul className="divide-y divide-border rounded-md border border-border bg-card">
           {leads.map((c, i) => (
-            <li key={i} className="grid grid-cols-[22px_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 px-3.5 py-3 text-[12.5px]">
+            <li key={i} id={`closed-${i + 1}`} className="grid scroll-mt-6 grid-cols-[22px_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 px-3.5 py-3 text-[12.5px]">
               <span className="num text-faint">{String(i + 1).padStart(2, '0')}</span>
               <span className="min-w-0 text-[13px] text-foreground">{c.title}</span>
               <StateBadge state={c.state === 'unproven' ? 'pending' : 'neutral'} className="h-5 px-1.5 text-[10.5px]">{closedWord[c.state]}</StateBadge>
@@ -824,6 +824,11 @@ function AskedStrip({ asked }: { asked: components['schemas']['Asked'][] }) {
             {(q.findings ?? []).map((o) => (
               <a key={o} href={`#f-${o}`} className="num text-[11px] text-faint outline-none hover:text-foreground focus-visible:text-foreground">
                 {String(o).padStart(2, '0')}
+              </a>
+            ))}
+            {(q.closed_leads ?? []).map((n) => (
+              <a key={`c${n}`} href={`#closed-${n}`} className="num text-[11px] text-faint underline decoration-border underline-offset-2 outline-none hover:text-foreground focus-visible:text-foreground">
+                closed lead {String(n).padStart(2, '0')}
               </a>
             ))}
           </li>

@@ -578,6 +578,7 @@ type Asked struct {
 	Item     string `json:"item" minLength:"3" maxLength:"80" doc:"The item in a few words"`
 	Met      bool   `json:"met" doc:"Whether the report answers it"`
 	Findings []int  `json:"findings,omitempty" maxItems:"20" doc:"Ordinals of the findings that answer it; each of those findings shows the item as a tag"`
+	Closed   []int  `json:"closed_leads,omitempty" maxItems:"20" doc:"Closed leads that hold the answer when no finding does, by their place in report.closed_leads counted from 1"`
 }
 
 // ClosedState is why a lead was closed without becoming a finding.
@@ -734,6 +735,11 @@ func (d *FindingsDocument) Validate() error {
 	for i, q := range d.Report.Asked {
 		if strings.TrimSpace(q.Item) == "" || len(q.Item) > 80 {
 			errs = append(errs, fmt.Sprintf("report.asked[%d] needs an item of 80 characters at most", i))
+		}
+		for _, n := range q.Closed {
+			if n < 1 || n > len(d.Report.Closed) {
+				errs = append(errs, fmt.Sprintf("report.asked[%d].closed_leads names lead %d, which is not in closed_leads", i, n))
+			}
 		}
 		for _, o := range q.Findings {
 			if !ords[o] {

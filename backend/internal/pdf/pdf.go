@@ -1262,6 +1262,9 @@ func (d *doc) asked() {
 			}
 			line += "  (" + strings.Join(refs, ", ") + ")"
 		}
+		for _, n := range q.Closed {
+			line += fmt.Sprintf("  (closed lead %02d)", n)
+		}
 		d.SetX(d.GetX() + 3)
 		d.sans(bodyPt)
 		d.ink(fg)
