@@ -563,11 +563,33 @@ type Fuzzing struct {
 
 // ReportHeader is the report-level part of the findings document.
 type ReportHeader struct {
-	AuditID string   `json:"audit_id"`
-	Pin     Pin      `json:"pin"`
-	Summary Summary  `json:"summary"`
-	Methods *Methods `json:"methods,omitempty" doc:"How the report was produced; absent on older reports"`
-	Known   []Known  `json:"known,omitempty" doc:"Findings earlier reports raised on this code, with their state at the pinned commit; not counted in the summary and not repeated in findings"`
+	AuditID string       `json:"audit_id"`
+	Pin     Pin          `json:"pin"`
+	Summary Summary      `json:"summary"`
+	Methods *Methods     `json:"methods,omitempty" doc:"How the report was produced; absent on older reports"`
+	Known   []Known      `json:"known,omitempty" doc:"Findings earlier reports raised on this code, with their state at the pinned commit; not counted in the summary and not repeated in findings"`
+	Closed  []ClosedLead `json:"closed_leads,omitempty" maxItems:"40" doc:"Leads that were followed and did not become findings, one row each: what was followed, where it stopped and what would reopen it. Not counted in the summary and not repeated in findings"`
+}
+
+// ClosedState is why a lead was closed without becoming a finding.
+type ClosedState string
+
+const (
+	// ClosedDeadEnd: the trail ran out, nothing further can be read.
+	ClosedDeadEnd ClosedState = "dead_end"
+	// ClosedUnproven: something is there, below the confidence a finding needs.
+	ClosedUnproven ClosedState = "unproven"
+	// ClosedMinor: proven, and too small to matter to the reader.
+	ClosedMinor ClosedState = "minor"
+)
+
+// ClosedLead is one line of inquiry the work followed and set down.
+type ClosedLead struct {
+	Title    string      `json:"title" minLength:"3" maxLength:"140" doc:"The lead, as a sentence"`
+	State    ClosedState `json:"state" enum:"dead_end,unproven,minor" doc:"dead_end: the trail ran out; unproven: below the confidence a finding needs; minor: proven and too small to report"`
+	Followed string      `json:"followed" minLength:"3" doc:"What was followed and how far, 400 characters at most, [words](https://address) links not counted"`
+	Stopped  string      `json:"stopped" minLength:"3" doc:"Where it stopped and why"`
+	Reopens  string      `json:"reopens,omitempty" doc:"What would reopen it, when something would"`
 }
 
 // KnownStatus is where a prior report's finding stands at the pinned commit.
@@ -681,6 +703,19 @@ func (d *FindingsDocument) Validate() error {
 		case KnownFixed, KnownOpen, KnownAcknowledged:
 		default:
 			errs = append(errs, fmt.Sprintf("report.known[%d].status must be fixed, open or acknowledged", i))
+		}
+	}
+	for i, c := range d.Report.Closed {
+		if strings.TrimSpace(c.Title) == "" || strings.TrimSpace(c.Followed) == "" || strings.TrimSpace(c.Stopped) == "" {
+			errs = append(errs, fmt.Sprintf("report.closed_leads[%d] needs title, followed and stopped", i))
+		}
+		switch c.State {
+		case ClosedDeadEnd, ClosedUnproven, ClosedMinor:
+		default:
+			errs = append(errs, fmt.Sprintf("report.closed_leads[%d].state must be dead_end, unproven or minor", i))
+		}
+		if len(c.Title) > 140 || len(StripWebLinks(c.Followed)) > 400 || len(StripWebLinks(c.Stopped)) > 400 || len(StripWebLinks(c.Reopens)) > 240 {
+			errs = append(errs, fmt.Sprintf("report.closed_leads[%d] is too long: title 140, followed and stopped 400, reopens 240", i))
 		}
 	}
 	seen := map[int]bool{}
@@ -1067,7 +1102,7 @@ func DescribeShape(pin Pin) Shape {
 		Chain:       []string{"normal_use", "expected", "location + sites (flow: ordered steps)", "impact"},
 		Required:    []string{"ordinal", "severity", "title", "location.file", "location.line_start", "description", "fix", "exhaustion (one answer per item the dry run lists)"},
 		Recommended: []string{"normal_use", "expected", "impact", "exploitable_by", "evidence", "sites_kind + sites (critical and high)", "sites[].note", "a fenced patch in fix with its place (```rust path:start-end)", "visuals (one capture or file per step, the script and one recording on the finding; a role proof capture of every tool evidence names)"},
-		Optional:    []string{"[[Title of another finding]] in prose, when it has to be read first", "exploit_path (owners only)", "references", "status", "carried_from_id", "report.pin.excluded", "report.known", "report.methods"},
+		Optional:    []string{"[[Title of another finding]] in prose, when it has to be read first", "exploit_path (owners only)", "references", "status", "carried_from_id", "report.pin.excluded", "report.known", "report.closed_leads (leads followed that did not become findings)", "report.methods"},
 		Rules: []string{
 			"prose: paragraphs under 600 characters, blank lines between them, '- ' bullets, backticks for identifiers, ``` fences for code (under 2000 characters)",
 			"web links: [words](https://address) in prose links the words to a public page, such as a transaction or a wallet; the address does not count toward a paragraph's length",
@@ -1245,8 +1280,8 @@ func (d *FindingsDocument) Keep(ordinals []int) {
 // ExportParts are the parts of a report an export may leave out, in the
 // words the page offers them: methods (what ran and each finding's
 // evidence), scope (the pinned components and each finding's place in
-// them), ruled_out, history, code, attachments, references and known.
-var ExportParts = []string{"methods", "scope", "ruled_out", "history", "code", "attachments", "references", "known"}
+// them), ruled_out, history, code, attachments, references, known and closed_leads.
+var ExportParts = []string{"methods", "scope", "ruled_out", "history", "code", "attachments", "references", "known", "closed_leads"}
 
 // Without strips parts from the document for an export. An unknown part
 // is an error.
@@ -1275,6 +1310,9 @@ func (d *FindingsDocument) Without(parts []string) error {
 	}
 	if drop["known"] {
 		d.Report.Known = nil
+	}
+	if drop["closed_leads"] {
+		d.Report.Closed = nil
 	}
 	for i := range d.Findings {
 		f := &d.Findings[i]

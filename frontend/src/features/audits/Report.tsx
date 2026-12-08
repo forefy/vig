@@ -672,6 +672,7 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref }: { repo
             </ol>
           </section>
         )}
+        {(doc.report.closed_leads ?? []).length > 0 && <ClosedStrip leads={doc.report.closed_leads ?? []} />}
       </div>
       <aside className="hidden lg:block lg:sticky lg:top-8 lg:self-start">
         <nav aria-label="Findings">
@@ -751,6 +752,51 @@ function KnownStrip({ known, repo, commit }: { known: components['schemas']['Kno
           )
         })}
       </ul>
+      )}
+    </div>
+  )
+}
+
+// Leads the work followed and set down without a finding, after the
+// findings: each row says its state, what was followed, where it stopped
+// and what would reopen it. Not findings, not counted, not in the query line.
+const closedWord = { dead_end: 'dead end', unproven: 'unproven', minor: 'minor' } as const
+function ClosedStrip({ leads }: { leads: components['schemas']['ClosedLead'][] }) {
+  const [open, setOpen] = useState(true)
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex items-center gap-2 self-start rounded-sm outline-none hover:text-foreground focus-visible:text-foreground"
+      >
+        <span className="label-caps text-faint">closed leads</span>
+        <span className="num text-[11px] text-faint">{leads.length}</span>
+        {open ? <ChevronDown className="size-3.5 text-faint" /> : <ChevronRight className="size-3.5 text-faint" />}
+      </button>
+      {open && (
+        <ul className="divide-y divide-border rounded-md border border-border bg-card">
+          {leads.map((c, i) => (
+            <li key={i} className="grid grid-cols-[22px_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 px-3.5 py-3 text-[12.5px]">
+              <span className="num text-faint">{String(i + 1).padStart(2, '0')}</span>
+              <span className="min-w-0 text-[13px] text-foreground">{c.title}</span>
+              <StateBadge state={c.state === 'unproven' ? 'pending' : 'neutral'} className="h-5 px-1.5 text-[10.5px]">{closedWord[c.state]}</StateBadge>
+              <dl className="col-start-2 col-end-4 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-muted-foreground max-sm:grid-cols-1">
+                <dt className="label-caps text-faint">followed</dt>
+                <dd><Prose text={c.followed} /></dd>
+                <dt className="label-caps text-faint">stopped</dt>
+                <dd><Prose text={c.stopped} /></dd>
+                {c.reopens && (
+                  <>
+                    <dt className="label-caps text-faint">reopens if</dt>
+                    <dd><Prose text={c.reopens} /></dd>
+                  </>
+                )}
+              </dl>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )

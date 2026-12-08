@@ -2235,6 +2235,21 @@ export interface components {
             readonly $schema?: string;
             reason?: string;
         };
+        ClosedLead: {
+            /** @description What was followed and how far, 400 characters at most, [words](https://address) links not counted */
+            followed: string;
+            /** @description What would reopen it, when something would */
+            reopens?: string;
+            /**
+             * @description dead_end: the trail ran out; unproven: below the confidence a finding needs; minor: proven and too small to report
+             * @enum {string}
+             */
+            state: "dead_end" | "unproven" | "minor";
+            /** @description Where it stopped and why */
+            stopped: string;
+            /** @description The lead, as a sentence */
+            title: string;
+        };
         CodeProfile: {
             /** @description What the runtime imports imply: cpi, pda, logging, crypto, sysvars, return-data, introspection, heap, compute-meter, panics */
             capabilities: string[] | null;
@@ -3650,6 +3665,8 @@ export interface components {
         };
         ReportHeader: {
             audit_id: string;
+            /** @description Leads that were followed and did not become findings, one row each: what was followed, where it stopped and what would reopen it. Not counted in the summary and not repeated in findings */
+            closed_leads?: components["schemas"]["ClosedLead"][] | null;
             /** @description Findings earlier reports raised on this code, with their state at the pinned commit; not counted in the summary and not repeated in findings */
             known?: components["schemas"]["Known"][] | null;
             /** @description How the report was produced; absent on older reports */

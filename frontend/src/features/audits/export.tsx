@@ -22,6 +22,7 @@ const parts: { key: string; word: string }[] = [
   { key: 'attachments', word: 'attachments' },
   { key: 'references', word: 'references' },
   { key: 'known', word: 'known' },
+  { key: 'closed_leads', word: 'closed leads' },
 ]
 
 // What an export reaches: the owner's report by audit id, a public one by

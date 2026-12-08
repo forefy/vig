@@ -216,6 +216,7 @@ func build(in Input, total int) ([]byte, int, error) {
 	p.SetFooterFunc(d.footer)
 	d.cover()
 	d.findings()
+	d.closed()
 	if err := p.Error(); err != nil {
 		return nil, 0, err
 	}
@@ -1230,6 +1231,40 @@ func (d *doc) ordered() (findings, archived []core.Finding) {
 
 // findings sets each finding from the top of its own page, under its
 // severity; the archived ones follow under their own word.
+// closed sets the leads the work followed and set down, after the findings:
+// each with its state, what was followed, where it stopped and what would
+// reopen it.
+func (d *doc) closed() {
+	leads := d.in.Doc.Report.Closed
+	if len(leads) == 0 {
+		return
+	}
+	d.AddPage()
+	d.SetX(margin)
+	d.label("closed leads", faint)
+	d.Ln(2)
+	o := proseOpt{pt: smallPt, lh: bodyLH}
+	for i, c := range leads {
+		d.need(badgeH + bodyLH*4)
+		d.SetX(margin)
+		d.mono(6.8)
+		d.ink(faint)
+		d.CellFormat(7, badgeH, fmt.Sprintf("%02d", i+1), "", 0, "L", false, 0, "")
+		d.badge(strings.ReplaceAll(string(c.State), "_", " "), pending)
+		d.Ln(badgeH + 1.5)
+		d.sans(bodyPt)
+		d.ink(fg)
+		d.para(c.Title, proseOpt{pt: bodyPt, lh: bodyLH})
+		d.ink(muted)
+		d.para(core.StripWebLinks(c.Followed), o)
+		d.para(core.StripWebLinks(c.Stopped), o)
+		if strings.TrimSpace(c.Reopens) != "" {
+			d.para("Reopens if: "+core.StripWebLinks(c.Reopens), o)
+		}
+		d.Ln(2)
+	}
+}
+
 func (d *doc) findings() {
 	findings, archived := d.ordered()
 	for _, f := range findings {
