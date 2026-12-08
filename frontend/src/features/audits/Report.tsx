@@ -459,7 +459,7 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref }: { repo
                         Every chip carries its detail on hover. */}
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
                       {(doc.report.asked ?? []).some((q) => (q.findings ?? []).includes(f.ordinal)) && (
-                        <FactGroup label="asked" dense>
+                        <FactGroup label="scope item" dense>
                           {(doc.report.asked ?? []).filter((q) => (q.findings ?? []).includes(f.ordinal)).map((q) => (
                             <StateBadge key={q.item} state="neutral" className="h-5 px-1.5 text-[10.5px]">{q.item}</StateBadge>
                           ))}
@@ -815,7 +815,7 @@ function ClosedStrip({ leads }: { leads: components['schemas']['ClosedLead'][] }
 function AskedStrip({ asked }: { asked: components['schemas']['Asked'][] }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="label-caps text-faint">asked</span>
+      <span className="label-caps text-faint">scope items</span>
       <ul className="flex flex-col gap-1">
         {asked.map((q, i) => (
           <li key={i} className="flex items-center gap-2 text-[13px]">

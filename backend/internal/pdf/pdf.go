@@ -1244,7 +1244,7 @@ func (d *doc) asked() {
 	}
 	d.AddPage()
 	d.SetX(margin)
-	d.label("asked", faint)
+	d.label("scope items", faint)
 	d.Ln(2)
 	for _, q := range items {
 		d.need(badgeH + 3)
