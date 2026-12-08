@@ -458,6 +458,13 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref }: { repo
                         what established it, in the report header's own shape.
                         Every chip carries its detail on hover. */}
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                      {(doc.report.asked ?? []).some((q) => (q.findings ?? []).includes(f.ordinal)) && (
+                        <FactGroup label="asked" dense>
+                          {(doc.report.asked ?? []).filter((q) => (q.findings ?? []).includes(f.ordinal)).map((q) => (
+                            <StateBadge key={q.item} state="neutral" className="h-5 px-1.5 text-[10.5px]">{q.item}</StateBadge>
+                          ))}
+                        </FactGroup>
+                      )}
                       {(f.location.program_id || f.location.package || f.location.instruction || placeOf(f.location).url) && (
                         <FactGroup label="scope" dense>
                           {/* A trace is about a wallet, a contract, a group: its scope is
@@ -803,36 +810,22 @@ function ClosedStrip({ leads }: { leads: components['schemas']['ClosedLead'][] }
   )
 }
 
-// What the customer asked for, one row per item: a tick when the report
-// answers it, a cross when it does not, the answer in a sentence and the
-// findings that carry it.
+// What the customer asked for, one line per item: a tick when the report
+// answers it, a cross when it does not, and the findings that answer it.
 function AskedStrip({ asked }: { asked: components['schemas']['Asked'][] }) {
-  const met = asked.filter((q) => q.met).length
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className="label-caps text-faint">asked</span>
-        <span className="num text-[11px] text-faint">{met} of {asked.length} answered</span>
-      </div>
-      <ul className="divide-y divide-border rounded-md border border-border bg-card">
+    <div className="flex flex-col gap-1.5">
+      <span className="label-caps text-faint">asked</span>
+      <ul className="flex flex-col gap-1">
         {asked.map((q, i) => (
-          <li key={i} className="grid grid-cols-[18px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-3.5 py-3 text-[12.5px]">
-            {q.met ? (
-              <Check aria-label="answered" className="mt-0.5 size-4 text-emerald-500" />
-            ) : (
-              <X aria-label="not answered" className="mt-0.5 size-4 text-red-500" />
-            )}
-            <span className="min-w-0 text-[13px] text-foreground">{q.item}</span>
-            <div className="col-start-2 text-muted-foreground"><Prose text={q.answer} /></div>
-            {(q.findings ?? []).length > 0 && (
-              <div className="col-start-2 flex flex-wrap gap-1.5 pt-0.5">
-                {(q.findings ?? []).map((o) => (
-                  <a key={o} href={`#f-${o}`} className="num rounded-sm border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground">
-                    {String(o).padStart(2, '0')}
-                  </a>
-                ))}
-              </div>
-            )}
+          <li key={i} className="flex items-center gap-2 text-[13px]">
+            {q.met ? <Check aria-label="answered" className="size-3.5 shrink-0 text-emerald-500" /> : <X aria-label="not answered" className="size-3.5 shrink-0 text-red-500" />}
+            <span className={q.met ? 'text-foreground' : 'text-muted-foreground'}>{q.item}</span>
+            {(q.findings ?? []).map((o) => (
+              <a key={o} href={`#f-${o}`} className="num text-[11px] text-faint outline-none hover:text-foreground focus-visible:text-foreground">
+                {String(o).padStart(2, '0')}
+              </a>
+            ))}
           </li>
         ))}
       </ul>

@@ -569,15 +569,15 @@ type ReportHeader struct {
 	Methods *Methods     `json:"methods,omitempty" doc:"How the report was produced; absent on older reports"`
 	Known   []Known      `json:"known,omitempty" doc:"Findings earlier reports raised on this code, with their state at the pinned commit; not counted in the summary and not repeated in findings"`
 	Closed  []ClosedLead `json:"closed_leads,omitempty" maxItems:"40" doc:"Leads that were followed and did not become findings, one row each: what was followed, where it stopped and what would reopen it. Not counted in the summary and not repeated in findings"`
-	Asked   []Asked      `json:"asked,omitempty" maxItems:"12" doc:"What the customer asked for, one row per item: whether the report answers it, the answer in a sentence, and the findings that carry it. Shown with the summary"`
+	Asked   []Asked      `json:"asked,omitempty" maxItems:"12" doc:"What the customer asked for, one line per item: whether the report answers it and the findings that do. Shown with the summary; each named finding shows the item as a tag"`
 }
 
-// Asked is one item the customer asked the work to answer.
+// Asked is one item the customer asked the work to answer: a line, whether
+// the report answers it, and the findings that do.
 type Asked struct {
-	Item     string `json:"item" minLength:"3" maxLength:"140" doc:"The item as the customer put it, shortened"`
+	Item     string `json:"item" minLength:"3" maxLength:"80" doc:"The item in a few words"`
 	Met      bool   `json:"met" doc:"Whether the report answers it"`
-	Answer   string `json:"answer" minLength:"3" doc:"The answer in a sentence or two, 300 characters at most, [words](https://address) links not counted; when not met, what is missing"`
-	Findings []int  `json:"findings,omitempty" maxItems:"20" doc:"Ordinals of the findings that carry the answer"`
+	Findings []int  `json:"findings,omitempty" maxItems:"20" doc:"Ordinals of the findings that answer it; each of those findings shows the item as a tag"`
 }
 
 // ClosedState is why a lead was closed without becoming a finding.
@@ -732,11 +732,8 @@ func (d *FindingsDocument) Validate() error {
 		ords[f.Ordinal] = true
 	}
 	for i, q := range d.Report.Asked {
-		if strings.TrimSpace(q.Item) == "" || strings.TrimSpace(q.Answer) == "" {
-			errs = append(errs, fmt.Sprintf("report.asked[%d] needs item and answer", i))
-		}
-		if len(q.Item) > 140 || len(StripWebLinks(q.Answer)) > 300 {
-			errs = append(errs, fmt.Sprintf("report.asked[%d] is too long: item 140, answer 300", i))
+		if strings.TrimSpace(q.Item) == "" || len(q.Item) > 80 {
+			errs = append(errs, fmt.Sprintf("report.asked[%d] needs an item of 80 characters at most", i))
 		}
 		for _, o := range q.Findings {
 			if !ords[o] {

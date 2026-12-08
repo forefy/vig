@@ -1235,8 +1235,8 @@ func (d *doc) ordered() (findings, archived []core.Finding) {
 // closed sets the leads the work followed and set down, after the findings:
 // each with its state, what was followed, where it stopped and what would
 // reopen it.
-// asked is the page that says what the customer asked for and whether
-// the report answers each item.
+// asked lists what the customer asked for, one line per item, each
+// marked answered or not with the findings that answer it.
 func (d *doc) asked() {
 	items := d.in.Doc.Report.Asked
 	if len(items) == 0 {
@@ -1246,29 +1246,27 @@ func (d *doc) asked() {
 	d.SetX(margin)
 	d.label("asked", faint)
 	d.Ln(2)
-	o := proseOpt{pt: smallPt, lh: bodyLH}
 	for _, q := range items {
-		d.need(badgeH + bodyLH*3)
+		d.need(badgeH + 3)
 		d.SetX(margin)
 		if q.Met {
 			d.badge("answered", okTone)
 		} else {
 			d.badge("not answered", bad)
 		}
-		d.Ln(badgeH + 1.5)
-		d.sans(bodyPt)
-		d.ink(fg)
-		d.para(q.Item, proseOpt{pt: bodyPt, lh: bodyLH})
-		d.ink(muted)
-		d.para(core.StripWebLinks(q.Answer), o)
+		line := q.Item
 		if len(q.Findings) > 0 {
 			refs := make([]string, 0, len(q.Findings))
 			for _, n := range q.Findings {
 				refs = append(refs, fmt.Sprintf("%02d", n))
 			}
-			d.para("Findings: "+strings.Join(refs, ", "), o)
+			line += "  (" + strings.Join(refs, ", ") + ")"
 		}
-		d.Ln(2)
+		d.SetX(d.GetX() + 3)
+		d.sans(bodyPt)
+		d.ink(fg)
+		d.CellFormat(0, badgeH, line, "", 0, "L", false, 0, "")
+		d.Ln(badgeH + 2.5)
 	}
 }
 

@@ -2164,11 +2164,9 @@ export interface components {
             version: string;
         };
         Asked: {
-            /** @description The answer in a sentence or two, 300 characters at most, [words](https://address) links not counted; when not met, what is missing */
-            answer: string;
-            /** @description Ordinals of the findings that carry the answer */
+            /** @description Ordinals of the findings that answer it; each of those findings shows the item as a tag */
             findings?: number[] | null;
-            /** @description The item as the customer put it, shortened */
+            /** @description The item in a few words */
             item: string;
             /** @description Whether the report answers it */
             met: boolean;
@@ -3674,7 +3672,7 @@ export interface components {
             valid: boolean;
         };
         ReportHeader: {
-            /** @description What the customer asked for, one row per item: whether the report answers it, the answer in a sentence, and the findings that carry it. Shown with the summary */
+            /** @description What the customer asked for, one line per item: whether the report answers it and the findings that do. Shown with the summary; each named finding shows the item as a tag */
             asked?: components["schemas"]["Asked"][] | null;
             audit_id: string;
             /** @description Leads that were followed and did not become findings, one row each: what was followed, where it stopped and what would reopen it. Not counted in the summary and not repeated in findings */
