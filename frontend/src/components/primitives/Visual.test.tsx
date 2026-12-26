@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { VisualFigure } from './Visual'
 
 const visual = { id: '00000000-0000-0000-0000-000000000001', caption: 'The wallet and its tag', mime: 'image/png' }
@@ -31,12 +31,15 @@ describe('VisualFigure image', () => {
   })
 
   it('leaves the browser menu alone where the page was refused the clipboard', async () => {
+    const write = vi.fn()
     vi.stubGlobal('ClipboardItem', class { items: unknown; constructor(items: unknown) { this.items = items } })
-    Object.defineProperty(navigator, 'clipboard', { value: { write: vi.fn() }, configurable: true })
+    Object.defineProperty(navigator, 'clipboard', { value: { write }, configurable: true })
     Object.defineProperty(navigator, 'permissions', { value: { query: vi.fn().mockResolvedValue({ state: 'denied' }) }, configurable: true })
     render(<VisualFigure visual={visual} src="/v/1" />)
-    const button = screen.getByRole('button', { name: /open larger/i })
-    await vi.waitFor(() => expect(fireEvent.contextMenu(button)).toBe(true))
+    // The refusal arrives after the first render; a press before it copies.
+    await act(async () => {})
+    expect(fireEvent.contextMenu(screen.getByRole('button', { name: /open larger/i }))).toBe(true)
+    expect(write).not.toHaveBeenCalled()
     Object.defineProperty(navigator, 'permissions', { value: undefined, configurable: true })
   })
 
