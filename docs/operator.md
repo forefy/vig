@@ -70,6 +70,8 @@ vig-op har --host app.example.com capture.har   # web targets: routes (ids folde
 
 A web job's `job.json` carries `target.site`: the origin, the hosts and path prefixes the customer authorised (`scope.files` on the audit is the same scope as URL prefixes) and whether ownership was proven. Nothing outside those prefixes is probed, whatever the capture shows.
 
+A cloud job has no source to clone. `vig-op claim` prints the scope and writes it to `/work/scope.txt`, with the GCP projects one per line in `/work/gcp/coverage-projects.txt`; `job.json` carries the same as `target.cloud`. The grant's credentials never pass through vig: assume the role from the sandbox. Read only, and only the accounts and projects listed. Each finding's `location` names `account` and `resource` (an ARN or a GCP full resource name) and no file.
+
 Replay uses `simulateTransaction` with signatures skipped and the blockhash replaced, on `VIG_RPC` (the public mainnet endpoint by default). Point `VIG_RPC` at a surfpool surfnet to replay against curated state; `whatif` uses its `surfnet_setAccount` and `surfnet_timeTravel` cheatcodes and refuses overrides anywhere else.
 
 ## Lessons

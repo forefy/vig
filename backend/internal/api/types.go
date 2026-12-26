@@ -118,19 +118,20 @@ type Installation struct {
 // ---- targets ----
 
 type Target struct {
-	ID             string       `json:"id"`
-	Adapter        string       `json:"adapter"`
-	BaseURL        string       `json:"base_url,omitempty" format:"uri" doc:"For a site, the origin the audit is about"`
-	Site           *TargetSite  `json:"site,omitempty" doc:"Present on a live target: its scope, its intake panel and its ownership proof"`
-	SourceKind     string       `json:"source_kind" enum:"public,installation"`
-	Repo           string       `json:"repo" doc:"owner/name"`
-	Path           string       `json:"path,omitempty" doc:"Subdirectory from a /tree/<rev>/<path> URL"`
-	InstallationID string       `json:"installation_id,omitempty"`
-	Revision       Revision     `json:"revision"`
-	Programs       []Program    `json:"programs"`
-	Declared       []DeclaredID `json:"declared" doc:"Program ids the source declares (declare_id!, Anchor.toml); a fact even before deployment"`
-	Scanned        bool         `json:"scanned" doc:"The checkout has been read; declared is complete"`
-	CreatedAt      time.Time    `json:"created_at"`
+	ID             string           `json:"id"`
+	Adapter        string           `json:"adapter"`
+	BaseURL        string           `json:"base_url,omitempty" format:"uri" doc:"For a site, the origin the audit is about"`
+	Site           *TargetSite      `json:"site,omitempty" doc:"Present on a live target: its scope, its intake panel and its ownership proof"`
+	Cloud          *core.CloudScope `json:"cloud,omitempty" doc:"Present on a cloud target: the accounts and projects a read-only grant reaches"`
+	SourceKind     string           `json:"source_kind" enum:"public,installation"`
+	Repo           string           `json:"repo" doc:"owner/name"`
+	Path           string           `json:"path,omitempty" doc:"Subdirectory from a /tree/<rev>/<path> URL"`
+	InstallationID string           `json:"installation_id,omitempty"`
+	Revision       Revision         `json:"revision"`
+	Programs       []Program        `json:"programs"`
+	Declared       []DeclaredID     `json:"declared" doc:"Program ids the source declares (declare_id!, Anchor.toml); a fact even before deployment"`
+	Scanned        bool             `json:"scanned" doc:"The checkout has been read; declared is complete"`
+	CreatedAt      time.Time        `json:"created_at"`
 }
 
 // TargetSite is a live target's half of Target: what the customer authorised
@@ -203,7 +204,7 @@ type Audit struct {
 	ID            string          `json:"id"`
 	TargetID      string          `json:"target_id"`
 	Repo          string          `json:"repo"`
-	Adapter       string          `json:"adapter" enum:"solana,ethereum,webapp,repo,trace" doc:"The target's adapter: which chain's words the audit speaks, webapp for a live website, repo for a repository with no chain"`
+	Adapter       string          `json:"adapter" enum:"solana,ethereum,webapp,repo,trace,cloud" doc:"The target's adapter: which chain's words the audit speaks, webapp for a live website, repo for a repository with no chain, cloud for accounts and projects read under a grant"`
 	Coverage      string          `json:"coverage" enum:"full,diff"`
 	BaseSHA       string          `json:"base_sha,omitempty"`
 	HeadSHA       string          `json:"head_sha"`
@@ -226,7 +227,7 @@ type Audit struct {
 type Report struct {
 	ID            string                `json:"id"`
 	AuditID       string                `json:"audit_id"`
-	Adapter       string                `json:"adapter,omitempty" enum:"solana,ethereum,webapp,repo,trace"`
+	Adapter       string                `json:"adapter,omitempty" enum:"solana,ethereum,webapp,repo,trace,cloud"`
 	Document      core.FindingsDocument `json:"document"`
 	IsOwner       bool                  `json:"is_owner" doc:"Whether exploit paths are included"`
 	PublishedSlug string                `json:"published_slug,omitempty"`
@@ -309,7 +310,7 @@ type Job struct {
 	Target            Target     `json:"target" doc:"Resolved source and the programs with their on-chain facts at intake"`
 	Token             string     `json:"token" doc:"Job-scoped operator token"`
 	TokenExpiresAt    time.Time  `json:"token_expires_at"`
-	CloneURL          string     `json:"clone_url"`
+	CloneURL          string     `json:"clone_url,omitempty" doc:"Absent when the target has no source to check out: a cloud, or a site without a snapshot"`
 	CloneToken        string     `json:"clone_token,omitempty" doc:"One-hour GitHub installation token for private repos"`
 	CloneTokenExpires *time.Time `json:"clone_token_expires_at,omitempty"`
 	Lessons           []Lesson   `json:"lessons,omitempty" doc:"What owners and admins corrected on earlier reports of this repository: findings archived as not relevant and re-ratings, each with its reason. Read before writing findings; do not raise what was archived unless the code changed"`

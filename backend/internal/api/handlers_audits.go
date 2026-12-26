@@ -139,6 +139,28 @@ func (d *Deps) createAudit(ctx context.Context, in *createAuditIn) (*body[Audit]
 		}
 		return &body[Audit]{Body: out}, nil
 	}
+	// A cloud is pinned to its accounts and projects the same way, with the
+	// target as its head.
+	if d.isCloud(t) {
+		if len(in.Body.ProgramIDs) > 0 || len(in.Body.Files) > 0 {
+			return nil, huma.Error400BadRequest("a cloud takes its scope from the target")
+		}
+		if in.Body.Coverage == "diff" {
+			return nil, huma.Error400BadRequest("a cloud takes a full audit")
+		}
+		if t.Cloud == nil {
+			return nil, huma.Error409Conflict("target has no scope")
+		}
+		a, _, err := d.Store.QueueAudit(ctx, store.Audit{UserID: u.ID, TargetID: t.ID, Coverage: "full", HeadSHA: t.ID, ProgramIDs: []string{}, Scope: store.Scope{Files: t.Cloud.Places(), Lines: 0}})
+		if err != nil {
+			return nil, fail(err)
+		}
+		out, err := d.auditWithEvents(ctx, a)
+		if err != nil {
+			return nil, fail(err)
+		}
+		return &body[Audit]{Body: out}, nil
+	}
 	// A target with deployed subjects names at least one; a repository with
 	// no chain has none to name.
 	if adapter, ok := d.Adapters[t.Adapter]; len(in.Body.ProgramIDs) == 0 && (!ok || hasStep(adapter, "programs")) {

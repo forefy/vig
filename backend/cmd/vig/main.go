@@ -23,6 +23,7 @@ import (
 
 	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 
+	"github.com/forefy/vig/backend/internal/adapter/cloud"
 	"github.com/forefy/vig/backend/internal/adapter/ethereum"
 	"github.com/forefy/vig/backend/internal/adapter/repo"
 	"github.com/forefy/vig/backend/internal/adapter/solana"
@@ -51,7 +52,7 @@ func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "openapi":
-			if err := api.WriteOpenAPI(os.Stdout, map[string]core.Adapter{solana.Key: solana.New(), ethereum.Key: ethereum.New(), webapp.Key: webapp.New(), repo.Key: repo.New(), trace.Key: trace.New()}); err != nil {
+			if err := api.WriteOpenAPI(os.Stdout, map[string]core.Adapter{solana.Key: solana.New(), ethereum.Key: ethereum.New(), webapp.Key: webapp.New(), repo.Key: repo.New(), trace.Key: trace.New(), cloud.Key: cloud.New()}); err != nil {
 				fatal(err)
 			}
 		case "migrate":
@@ -154,7 +155,7 @@ func deps(cfg config.Config, st *store.Store) *api.Deps {
 		fatal(err)
 	}
 	adapter := solana.NewWired(inspector, scan.NewDB(filepath.Join(cfg.DataDir, "advisories")))
-	adapters := map[string]core.Adapter{solana.Key: adapter, ethereum.Key: ethereum.NewWired(cfg.EVMRPC), webapp.Key: webapp.NewWired(), repo.Key: repo.New(), trace.Key: trace.New()}
+	adapters := map[string]core.Adapter{solana.Key: adapter, ethereum.Key: ethereum.NewWired(cfg.EVMRPC), webapp.Key: webapp.NewWired(), repo.Key: repo.New(), trace.Key: trace.New(), cloud.Key: cloud.New()}
 	// The operator's match result rewrites the adapter's panel rows so the
 	// badges and the columns never disagree.
 	st.PanelPatch = solana.MatchRows
@@ -170,7 +171,7 @@ func deps(cfg config.Config, st *store.Store) *api.Deps {
 		GitHub:       gh,
 		App:          app,
 		Adapters:     adapters,
-		AdapterOrder: []string{solana.Key, ethereum.Key, webapp.Key},
+		AdapterOrder: []string{solana.Key, ethereum.Key, webapp.Key, cloud.Key},
 		Notifier:     notify.New(st, discord, email),
 		Discord:      discord,
 		Scans:        &jobs.ScanRunner{Store: st, GitHub: gh, Adapters: adapters},

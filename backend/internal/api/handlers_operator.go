@@ -108,7 +108,10 @@ func (d *Deps) claimJob(ctx context.Context, _ *struct{}) (*body[Job], error) {
 		return nil, fail(err)
 	}
 	d.notify(ctx, a.UserID, "audit_state", map[string]any{"audit_id": a.ID, "state": string(a.State)})
-	job := Job{Audit: out, Target: target, Token: req(ctx).Bearer, TokenExpiresAt: tok.ExpiresAt, CloneURL: "https://github.com/" + a.Repo + ".git"}
+	job := Job{Audit: out, Target: target, Token: req(ctx).Bearer, TokenExpiresAt: tok.ExpiresAt}
+	if t.CommitSHA != "" {
+		job.CloneURL = "https://github.com/" + a.Repo + ".git"
+	}
 	// What people corrected on earlier reports of this code rides with the
 	// job, so the operator (or agent) reads the lessons before the code.
 	if lessons, err := d.Store.ListLessons(ctx, a.Repo, 100); err == nil {
@@ -212,6 +215,9 @@ func (d *Deps) postJobReport(ctx context.Context, in *opReportIn) (*body[Report]
 	}
 	if doc.Report.Pin.Repo != a.Repo || doc.Report.Pin.Commit != a.HeadSHA {
 		return nil, huma.Error422UnprocessableEntity("report.pin must match the audited repo and commit")
+	}
+	if err := d.pinCloud(ctx, a, &doc); err != nil {
+		return nil, err
 	}
 	// Capture the code each finding points at while the checkout still exists.
 	if d.GitHub != nil {

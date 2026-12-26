@@ -1,3 +1,4 @@
+import { cloudPlaces } from '@/adapters/cloud/scope'
 import { Link, useParams } from 'react-router'
 import { Helmet } from 'react-helmet-async'
 import { useQueryClient } from '@tanstack/react-query'
@@ -60,7 +61,7 @@ export function ReportPage() {
                 <GitCommitHorizontal className="size-4" /> Audit new commit
               </Button>
             )}
-            <ExportDialog target={{ id }} repo={pin.repo} components={(pin.programs ?? []).length + (pin.repos ?? []).length} {...view} />
+            <ExportDialog target={{ id }} repo={pin.repo} components={(pin.programs ?? []).length + (pin.repos ?? []).length + cloudPlaces(pin.cloud)} {...view} />
             {r.is_owner && (
               <label className="flex h-7 items-center gap-2 rounded-md border border-border px-2.5 text-xs">
                 <Globe className={cn('size-3.5', isPublic ? 'text-ok' : 'text-muted-foreground')} />

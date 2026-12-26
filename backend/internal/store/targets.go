@@ -29,6 +29,7 @@ type Target struct {
 	// A web target: what the customer authorised, what the intake read,
 	// and the nonce proof, where a program keeps the same on its own row.
 	Scope             core.SiteScope
+	Cloud             *core.CloudScope // a cloud target's accounts and projects
 	Panel             *core.VerificationPanel
 	OwnershipNonce    string
 	OwnershipNonceAt  *time.Time
@@ -69,13 +70,13 @@ type Installation struct {
 	Status         string
 }
 
-const targetCols = `id, adapter, coalesce(owner_user_id::text,''), source_kind, repo_full_name, subpath, coalesce(installation_id::text,''), selector, revision, commit_sha, coalesce(commit_author,''), coalesce(commit_date, to_timestamp(0)), base_url, scope, panel, coalesce(ownership_nonce,''), ownership_nonce_at, ownership_proven_at, coalesce(ownership_method,''), created_at`
+const targetCols = `id, adapter, coalesce(owner_user_id::text,''), source_kind, repo_full_name, subpath, coalesce(installation_id::text,''), selector, revision, commit_sha, coalesce(commit_author,''), coalesce(commit_date, to_timestamp(0)), base_url, scope, panel, cloud, coalesce(ownership_nonce,''), ownership_nonce_at, ownership_proven_at, coalesce(ownership_method,''), created_at`
 
 func scanTarget(row pgx.Row) (Target, error) {
 	var t Target
-	var scope, panel []byte
+	var scope, panel, cloud []byte
 	err := row.Scan(&t.ID, &t.Adapter, &t.OwnerUserID, &t.SourceKind, &t.Repo, &t.Subpath, &t.InstallationID, &t.Selector, &t.Revision, &t.CommitSHA, &t.CommitAuthor, &t.CommitDate, &t.BaseURL,
-		&scope, &panel, &t.OwnershipNonce, &t.OwnershipNonceAt, &t.OwnershipProvenAt, &t.OwnershipMethod, &t.CreatedAt)
+		&scope, &panel, &cloud, &t.OwnershipNonce, &t.OwnershipNonceAt, &t.OwnershipProvenAt, &t.OwnershipMethod, &t.CreatedAt)
 	if err != nil {
 		return t, wrap(err)
 	}
@@ -88,6 +89,13 @@ func scanTarget(row pgx.Row) (Target, error) {
 			t.Panel = &p
 		}
 	}
+	if len(cloud) > 0 {
+		var c core.CloudScope
+		if err := json.Unmarshal(cloud, &c); err != nil {
+			return t, err
+		}
+		t.Cloud = &c
+	}
 	return t, nil
 }
 
@@ -95,13 +103,16 @@ func scanTarget(row pgx.Row) (Target, error) {
 func (s *Store) CreateTarget(ctx context.Context, t Target) (Target, error) {
 	id := NewID()
 	scope, _ := json.Marshal(t.Scope)
-	var panel []byte
+	var panel, cloud []byte
 	if t.Panel != nil {
 		panel, _ = json.Marshal(t.Panel)
 	}
-	_, err := s.Pool.Exec(ctx, `insert into targets(id, adapter, owner_user_id, source_kind, repo_full_name, subpath, installation_id, selector, revision, commit_sha, commit_author, commit_date, base_url, scope, panel)
-		values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-		id, t.Adapter, nullStr(t.OwnerUserID), t.SourceKind, t.Repo, t.Subpath, nullStr(t.InstallationID), t.Selector, t.Revision, t.CommitSHA, nullStr(t.CommitAuthor), ptrTime(t.CommitDate), t.BaseURL, scope, panel)
+	if t.Cloud != nil {
+		cloud, _ = json.Marshal(t.Cloud)
+	}
+	_, err := s.Pool.Exec(ctx, `insert into targets(id, adapter, owner_user_id, source_kind, repo_full_name, subpath, installation_id, selector, revision, commit_sha, commit_author, commit_date, base_url, scope, panel, cloud)
+		values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+		id, t.Adapter, nullStr(t.OwnerUserID), t.SourceKind, t.Repo, t.Subpath, nullStr(t.InstallationID), t.Selector, t.Revision, t.CommitSHA, nullStr(t.CommitAuthor), ptrTime(t.CommitDate), t.BaseURL, scope, panel, cloud)
 	if err != nil {
 		return Target{}, err
 	}

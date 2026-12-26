@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -99,5 +100,31 @@ func TestRenderEmpty(t *testing.T) {
 	in.Doc.Report.Summary = core.Summary{}
 	if _, err := Render(in); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A cloud report's cover names the grant and what it reached, and a finding
+// on a resource prints the resource where a file would stand.
+func TestRenderCloud(t *testing.T) {
+	in, _ := sample(t)
+	in.Adapter = "cloud"
+	projects := make([]string, 126)
+	for i := range projects {
+		projects[i] = fmt.Sprintf("demo-project-%03d", i+1)
+	}
+	in.Doc.Report.Pin = core.Pin{Repo: "aws/000000000012 gcp/123456789012", Commit: "0197a100-0000-7000-8000-000000000001", Programs: []core.ProgramPin{}, Cloud: &core.CloudScope{
+		AWS: &core.AWSScope{Role: "external-audit", Accounts: []string{"000000000012", "111122223333"}},
+		GCP: &core.GCPScope{Organization: "123456789012", Roles: []string{"Viewer", "Security Reviewer"}, Projects: projects},
+	}}
+	in.Doc.Findings[0].Location = core.Location{Account: "111122223333", Resource: "arn:aws:iam::111122223333:role/deploy"}
+	for _, full := range []bool{false, true} {
+		in.FullScope = full
+		b, err := Render(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dir := os.Getenv("PDF_DUMP_DIR"); dir != "" {
+			_ = os.WriteFile(fmt.Sprintf("%s/cloud-%v.pdf", dir, full), b, 0o600)
+		}
 	}
 }

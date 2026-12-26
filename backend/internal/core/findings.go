@@ -172,6 +172,7 @@ type Pin struct {
 	Commit   string       `json:"commit" doc:"Full commit sha that was reviewed"`
 	BaseSHA  string       `json:"base_sha,omitempty" doc:"For diff reviews, the commit findings are relative to"`
 	Programs []ProgramPin `json:"programs"`
+	Cloud    *CloudScope  `json:"cloud,omitempty" doc:"For a cloud target, the accounts and projects reviewed; the server writes it from the target"`
 	Repos    []PinRepo    `json:"repos,omitempty" doc:"Repositories and commits the findings were sourced from, beyond the main pin"`
 	Excluded []string     `json:"excluded,omitempty" doc:"Paths in the repository the review left out, as folders like audits/ or contracts/test/"`
 }
@@ -190,12 +191,14 @@ type Summary struct {
 // and the file fields become the optional source-snapshot reference.
 type Location struct {
 	File        string `json:"file" doc:"Path relative to the repo root"`
-	LineStart   int    `json:"line_start" minimum:"1"`
+	LineStart   int    `json:"line_start" minimum:"0" doc:"First line, 1 or more in a file; 0 when the place is a url or a cloud resource"`
 	LineEnd     int    `json:"line_end,omitempty" minimum:"1"`
 	ProgramID   string `json:"program_id,omitempty"`
 	Package     string `json:"package,omitempty" doc:"The program or crate in the repository this location belongs to"`
 	Instruction string `json:"instruction,omitempty"`
 	URL         string `json:"url,omitempty" format:"uri" doc:"For webapp targets, the live endpoint the finding is about; for a trace, the explorer page of the transaction or address"`
+	Account     string `json:"account,omitempty" maxLength:"120" doc:"For a cloud target, the AWS account id or GCP project (or organization) the resource is in"`
+	Resource    string `json:"resource,omitempty" maxLength:"2048" doc:"For a cloud target, the resource in the provider's own name: an ARN, or a GCP full resource name. It stands where file and line_start stand in code"`
 	Subject     string `json:"subject,omitempty" maxLength:"80" doc:"For a trace, what the finding is about, by the name the report uses for it: the attacker's hub wallet, a Coins.ph withdrawal wallet, the 19 Nov group. The finding's scope shows this, never the explorer that was read"`
 	SubjectKind string `json:"subject_kind,omitempty" enum:"wallet,address,contract,group,identity" doc:"For a trace, what kind of thing the subject is"`
 	Address     string `json:"address,omitempty" maxLength:"120" doc:"For a trace, the subject's address in full, when it has one"`
@@ -654,7 +657,12 @@ func Summarize(findings []Finding) Summary {
 	return s
 }
 
-// Validate checks a findings document as the operator API receives it.
+// placed says whether a location points at something: lines of a file, an
+// endpoint or a cloud resource.
+func (l Location) placed() bool {
+	return l.URL != "" || l.Resource != "" || (l.File != "" && l.LineStart >= 1)
+}
+
 // asPlace reads a location whose file is a URL as the endpoint it is: a
 // web finding written with the address in file, and a line number that
 // means nothing, shows as the address and nothing else.
@@ -777,8 +785,8 @@ func (d *FindingsDocument) Validate() error {
 		if f.Title == "" || f.Description == "" || f.Fix == "" {
 			errs = append(errs, fmt.Sprintf("findings[%d] needs title, description and fix", i))
 		}
-		if f.Location.URL == "" && (f.Location.File == "" || f.Location.LineStart < 1) {
-			errs = append(errs, fmt.Sprintf("findings[%d].location needs file and line_start, or a url", i))
+		if !f.Location.placed() {
+			errs = append(errs, fmt.Sprintf("findings[%d].location needs file and line_start, a url, or a cloud resource", i))
 		}
 		if f.Location.LineEnd != 0 && f.Location.LineEnd < f.Location.LineStart {
 			errs = append(errs, fmt.Sprintf("findings[%d].location.line_end before line_start", i))
@@ -868,8 +876,8 @@ func (d *FindingsDocument) Validate() error {
 			errs = append(errs, fmt.Sprintf("findings[%d].sites_kind must be flow or occurrences", i))
 		}
 		for j, st := range f.Sites {
-			if st.Location.URL == "" && (st.Location.File == "" || st.Location.LineStart < 1) {
-				errs = append(errs, fmt.Sprintf("findings[%d].sites[%d].location needs a file and line_start, or a url", i, j))
+			if !st.Location.placed() {
+				errs = append(errs, fmt.Sprintf("findings[%d].sites[%d].location needs a file and line_start, a url, or a cloud resource", i, j))
 			}
 			if st.Location.LineEnd != 0 && st.Location.LineEnd < st.Location.LineStart {
 				errs = append(errs, fmt.Sprintf("findings[%d].sites[%d]: line_end before line_start", i, j))
@@ -1140,6 +1148,7 @@ func DescribeShape(pin Pin) Shape {
 			"sites: sites_kind is flow or occurrences; each site has file and line_start; at most one attachment per site",
 			"figures: a line that is only ![n] sets the finding's n-th attachment at that place in the prose instead of at the end of the chain",
 			"trace: a location with url and chain (the explorer page and the chain it is on) makes the finding a trace; its exhaustion is the trace's list, normal_use holds what the reader already knew and expected what is new",
+			"cloud: a location with resource (an ARN or a GCP full resource name) and account (the account id or project) needs no file; read-only evidence is live and carries the command's output as an attachment",
 			"visuals: ids come from the upload endpoint for this audit; mime, name and size are rebound from the stored bytes; one recording per finding",
 			"evidence that names a tool, or says live, fuzz or onchain, needs an attachment on the finding or a step: the tool's screen or output; role proof keeps it out of the report (vig-op attach --proof)",
 			"exhaustion: vig lists five to ten things the reproduction had to rule out (the dry run prints them for each finding); answer every one with done true or false, a note when not done; the report shows them as a row of dots",
@@ -1335,6 +1344,7 @@ func (d *FindingsDocument) Without(parts []string) error {
 	}
 	if drop["scope"] {
 		d.Report.Pin.Programs = []ProgramPin{}
+		d.Report.Pin.Cloud = nil
 		d.Report.Pin.Excluded = nil
 	}
 	if drop["known"] {
@@ -1352,7 +1362,7 @@ func (d *FindingsDocument) Without(parts []string) error {
 			f.Evidence = nil
 		}
 		if drop["scope"] {
-			f.Location.ProgramID, f.Location.Package, f.Location.Instruction = "", "", ""
+			f.Location.ProgramID, f.Location.Package, f.Location.Instruction, f.Location.Account = "", "", "", ""
 		}
 		if drop["ruled_out"] {
 			f.Exhaustion = nil

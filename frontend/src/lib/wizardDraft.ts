@@ -1,4 +1,5 @@
 import type { components } from '@/api/client'
+import type { CloudDraft } from '@/adapters/cloud/scope'
 
 type Target = components['schemas']['Target']
 type Program = components['schemas']['Program']
@@ -23,6 +24,7 @@ export type WizardDraft = {
   base_url?: string
   hosts?: string[]
   paths?: string[]
+  cloud?: CloudDraft
   target: Target | null
   programs: Program[]
   selected: string[]

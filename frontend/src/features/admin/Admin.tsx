@@ -115,7 +115,7 @@ export function AdminAudits() {
   const q = $api.useQuery(
     'get',
     '/v1/admin/audits',
-    { params: { query: { state: isState(state) ? state : undefined, adapter: adapter === 'solana' || adapter === 'ethereum' ? adapter : undefined, hidden: hidden === 'true' || hidden === 'false' ? hidden : undefined, user_id: userId || undefined, q: qText || undefined } } },
+    { params: { query: { state: isState(state) ? state : undefined, adapter: adapter === 'solana' || adapter === 'ethereum' || adapter === 'cloud' ? adapter : undefined, hidden: hidden === 'true' || hidden === 'false' ? hidden : undefined, user_id: userId || undefined, q: qText || undefined } } },
     { refetchInterval: 30_000 },
   )
   const now = useNow(60_000)
@@ -148,7 +148,7 @@ export function AdminAudits() {
           <button key={s} type="button" onClick={() => set('state', state === s ? null : s)} className={chip(state === s, s === 'failed' || s === 'cancelled' ? 'bad' : s === 'delayed' ? 'warn' : undefined)}>{stageWord[s] ?? s}</button>
         ))}
         <span className="mx-1 h-4 w-px bg-border" />
-        {(['solana', 'ethereum'] as const).map((a) => (
+        {(['solana', 'ethereum', 'cloud'] as const).map((a) => (
           <button key={a} type="button" onClick={() => set('adapter', adapter === a ? null : a)} className={chip(adapter === a)}>{a}</button>
         ))}
         <span className="mx-1 h-4 w-px bg-border" />
@@ -179,7 +179,7 @@ export function AdminAudits() {
                 {a.hidden_at && <StateBadge state="bad">hidden</StateBadge>}
               </span>
               <span className="num hidden w-14 text-right text-xs text-faint sm:block">{relTime(a.updated_at, now)}</span>
-              <span className="num hidden w-10 text-right text-xs text-faint sm:block">{a.adapter === 'ethereum' ? 'evm' : 'sol'}</span>
+              <span className="num hidden w-10 text-right text-xs text-faint sm:block">{a.adapter === 'ethereum' ? 'evm' : a.adapter === 'cloud' ? 'cloud' : 'sol'}</span>
               <span className="flex items-center gap-0.5">
                 <StateAction audit={a} onDone={() => void q.refetch()} icon />
                 <DeleteAction audit={a} onDone={() => void q.refetch()} icon />

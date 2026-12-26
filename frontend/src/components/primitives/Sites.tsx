@@ -66,7 +66,7 @@ export function FindingCode({ finding, visualSrc, pin, links, open, onOpen, id, 
             // The step's words: its note, else its place. The open tab
             // shows all of them, wrapping; the others are cut to a width
             // and carry the whole text on hover.
-            const label = st.kind === 'code' ? st.site.note || placeOf(st.site.location).url || `${base(st.site.location.file)}:${st.site.location.line_start}` : st.kind === 'use' ? w.use : st.kind === 'expected' ? w.expected : w.impact
+            const label = st.kind === 'code' ? st.site.note || st.site.location.resource || placeOf(st.site.location).url || `${base(st.site.location.file)}:${st.site.location.line_start}` : st.kind === 'use' ? w.use : st.kind === 'expected' ? w.expected : w.impact
             const caption = st.kind === 'code' ? st.site.visuals?.[0]?.caption : undefined
             return (
             <span key={i} className="flex items-center gap-1">
@@ -134,6 +134,8 @@ export function FindingCode({ finding, visualSrc, pin, links, open, onOpen, id, 
                 const loc = step.site.location
                 // A webapp location is the live endpoint itself, not repo
                 // lines: link straight to it and stop there.
+                // A cloud resource is its own name; there is no page to open.
+                if (loc.resource) return <Copy value={loc.resource} className="min-w-0 max-w-full break-all text-left text-[11.5px]">{loc.resource}</Copy>
                 const place = placeOf(loc)
                 if (place.url) {
                   return (

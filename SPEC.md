@@ -256,6 +256,17 @@ Four steps: target, site, scope, review. A site is a live origin where a reposit
 
 The nonce is issued per target and lives a day; the backend reads both places with plain lookups and the first hit wins. Nothing is crawled at intake: the one GET of the origin is the whole read until the audit is queued inside the scope.
 
+### Cloud adapter (adapter six) - the granted scope
+
+Three steps: target, scope, review. The subject is what a read-only grant reaches, at one provider or both, and that is the whole scope:
+
+| Provider | Named by | Rule |
+|---|---|---|
+| AWS | one role name and the account ids it exists in | twelve digits, leading zeros kept; accounts and role come together |
+| GCP | an organization id, project ids, or both, and the roles held | an organization without projects is every project in it; at least one role |
+
+The target keeps the scope (`targets.cloud`, `core.CloudScope`) and the audit is pinned to it as places (`aws/accounts/<id>`, `gcp/projects/<id>`, `gcp/organizations/<id>`): no programs, no lines, full coverage only, the target id as its head. Its name is the first account and the organization, with no counts, so adding an account keeps its lessons. Intake calls no cloud API and shows no verification: the grant is the customer's word until the operator reads under it. No field takes a credential and none is stored. `vig-op claim` checks nothing out and writes `scope.txt` and `gcp/coverage-projects.txt` in the work directory.
+
 ---
 
 ## 8. Target adapter interface
@@ -272,7 +283,7 @@ type Adapter interface {
 }
 ```
 
-The wizard engine renders `StepSpec` (cards, inputs, tree, meter, list) and calls Validate/Verify. The target cards are every adapter's target options, read from `/v1/adapters`; a `site` step marks a live target, a `source` step a repository, and the engine never names an adapter. Adding a chain or a web-app target is a new package and a new card. The core, ledger, jobs, reports, and findings never change.
+The wizard engine renders `StepSpec` (cards, inputs, tree, meter, list) and calls Validate/Verify. The target cards are every adapter's target options, read from `/v1/adapters`; a `site` step marks a live target, a `cloud` step accounts and projects, a `source` step a repository, and the engine never names an adapter. Adding a chain or a web-app target is a new package and a new card. The core, ledger, jobs, reports, and findings never change.
 
 ---
 

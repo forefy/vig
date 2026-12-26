@@ -1964,6 +1964,15 @@ export interface components {
             /** @description Shown once */
             secret: string;
         };
+        AWSScope: {
+            /** @description Twelve-digit account ids, leading zeros kept */
+            accounts: string[] | null;
+            /**
+             * @description Name of the read-only role the review assumes in every account
+             * @example external-audit
+             */
+            role: string;
+        };
         ActivityBucket: {
             /** Format: date-time */
             at: string;
@@ -2025,10 +2034,10 @@ export interface components {
              */
             readonly $schema?: string;
             /**
-             * @description The target's adapter: which chain's words the audit speaks, webapp for a live website, repo for a repository with no chain
+             * @description The target's adapter: which chain's words the audit speaks, webapp for a live website, repo for a repository with no chain, cloud for accounts and projects read under a grant
              * @enum {string}
              */
-            adapter: "solana" | "ethereum" | "webapp" | "repo" | "trace";
+            adapter: "solana" | "ethereum" | "webapp" | "repo" | "trace" | "cloud";
             base_sha?: string;
             /** @enum {string} */
             cost_kind: "credit" | "slot";
@@ -2224,10 +2233,10 @@ export interface components {
              */
             readonly $schema?: string;
             /**
-             * @description The target's adapter: which chain's words the audit speaks, webapp for a live website, repo for a repository with no chain
+             * @description The target's adapter: which chain's words the audit speaks, webapp for a live website, repo for a repository with no chain, cloud for accounts and projects read under a grant
              * @enum {string}
              */
-            adapter: "solana" | "ethereum" | "webapp" | "repo" | "trace";
+            adapter: "solana" | "ethereum" | "webapp" | "repo" | "trace" | "cloud";
             base_sha?: string;
             /** @enum {string} */
             cost_kind: "credit" | "slot";
@@ -2293,6 +2302,12 @@ export interface components {
             stopped: string;
             /** @description The lead, as a sentence */
             title: string;
+        };
+        CloudScope: {
+            /** @description AWS accounts and the role assumed in each */
+            aws?: components["schemas"]["AWSScope"];
+            /** @description GCP organization or projects and the roles held on them */
+            gcp?: components["schemas"]["GCPScope"];
         };
         CodeProfile: {
             /** @description What the runtime imports imply: cpi, pda, logging, crypto, sysvars, return-data, introspection, heap, compute-meter, panics */
@@ -2440,6 +2455,8 @@ export interface components {
              * @description For a site, the origin the audit is about: scheme and host
              */
             base_url?: string;
+            /** @description For a cloud, the accounts and projects a read-only grant reaches; names only, never a credential */
+            cloud?: components["schemas"]["CloudScope"];
             /** @description For a site, the hosts the review may probe; the origin's host is always among them */
             hosts?: string[] | null;
             installation_id?: string;
@@ -2452,7 +2469,7 @@ export interface components {
             /** @enum {string} */
             selector?: "branch" | "tag" | "commit";
             /**
-             * @description Where the repository comes from; a site without one leaves it out
+             * @description Where the repository comes from; a site without one and a cloud leave it out
              * @enum {string}
              */
             source_kind?: "public" | "installation";
@@ -2745,6 +2762,14 @@ export interface components {
             /** @description Harness runner, e.g. trident, honggfuzz, cargo-fuzz */
             tool: string;
         };
+        GCPScope: {
+            /** @description Numeric organization id */
+            organization?: string;
+            /** @description Project ids the review covers; none with an organization means every project in it */
+            projects?: string[] | null;
+            /** @description Roles the review holds, e.g. Viewer, Security Reviewer */
+            roles: string[] | null;
+        };
         HealthOutBody: {
             /**
              * Format: uri
@@ -2804,7 +2829,7 @@ export interface components {
              */
             readonly $schema?: string;
             /** @enum {string} */
-            adapter: "solana" | "ethereum" | "webapp" | "repo" | "trace";
+            adapter: "solana" | "ethereum" | "webapp" | "repo" | "trace" | "cloud";
             audit_id: string;
             /** Format: date-time */
             built_at: string;
@@ -2906,7 +2931,8 @@ export interface components {
             clone_token?: string;
             /** Format: date-time */
             clone_token_expires_at?: string;
-            clone_url: string;
+            /** @description Absent when the target has no source to check out: a cloud, or a site without a snapshot */
+            clone_url?: string;
             /** @description What owners and admins corrected on earlier reports of this repository: findings archived as not relevant and re-ratings, each with its reason. Read before writing findings; do not raise what was archived unless the code changed */
             lessons?: components["schemas"]["Lesson"][] | null;
             /** @description Resolved source and the programs with their on-chain facts at intake */
@@ -3129,6 +3155,8 @@ export interface components {
             watch: components["schemas"]["WatchStatus"];
         };
         Location: {
+            /** @description For a cloud target, the AWS account id or GCP project (or organization) the resource is in */
+            account?: string;
             /** @description For a trace, the subject's address in full, when it has one */
             address?: string;
             /** @description For a trace, the chain the transaction or address at url is on, in lower case: solana, arbitrum, bitcoin. Set on a location, it makes the finding a trace: its checklist is the trace's and its steps carry the chain */
@@ -3138,11 +3166,16 @@ export interface components {
             instruction?: string;
             /** Format: int64 */
             line_end?: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description First line, 1 or more in a file; 0 when the place is a url or a cloud resource
+             */
             line_start: number;
             /** @description The program or crate in the repository this location belongs to */
             package?: string;
             program_id?: string;
+            /** @description For a cloud target, the resource in the provider's own name: an ARN, or a GCP full resource name. It stands where file and line_start stand in code */
+            resource?: string;
             /** @description For a trace, what the finding is about, by the name the report uses for it: the attacker's hub wallet, a Coins.ph withdrawal wallet, the 19 Nov group. The finding's scope shows this, never the explorer that was read */
             subject?: string;
             /**
@@ -3448,6 +3481,8 @@ export interface components {
         Pin: {
             /** @description For diff reviews, the commit findings are relative to */
             base_sha?: string;
+            /** @description For a cloud target, the accounts and projects reviewed; the server writes it from the target */
+            cloud?: components["schemas"]["CloudScope"];
             /** @description Full commit sha that was reviewed */
             commit: string;
             /** @description Paths in the repository the review left out, as folders like audits/ or contracts/test/ */
@@ -3525,7 +3560,7 @@ export interface components {
              * @description The adapter that read the checkout
              * @enum {string}
              */
-            adapter?: "solana" | "ethereum" | "webapp" | "repo" | "trace";
+            adapter?: "solana" | "ethereum" | "webapp" | "repo" | "trace" | "cloud";
             advisories?: components["schemas"]["Advisory"][] | null;
             /**
              * Format: int64
@@ -3673,7 +3708,7 @@ export interface components {
              */
             readonly $schema?: string;
             /** @enum {string} */
-            adapter?: "solana" | "ethereum" | "webapp" | "repo" | "trace";
+            adapter?: "solana" | "ethereum" | "webapp" | "repo" | "trace" | "cloud";
             audit_id: string;
             /** Format: date-time */
             created_at: string;
@@ -4230,6 +4265,8 @@ export interface components {
              * @description For a site, the origin the audit is about
              */
             base_url?: string;
+            /** @description Present on a cloud target: the accounts and projects a read-only grant reaches */
+            cloud?: components["schemas"]["CloudScope"];
             /** Format: date-time */
             created_at: string;
             /** @description Program ids the source declares (declare_id!, Anchor.toml); a fact even before deployment */
@@ -4629,7 +4666,7 @@ export interface operations {
             query?: {
                 state?: "queued" | "claimed" | "cloning" | "programs_verified" | "analysis" | "human_review" | "delivered" | "delayed" | "failed" | "cancelled";
                 user_id?: string;
-                adapter?: "solana" | "ethereum" | "webapp" | "repo" | "trace";
+                adapter?: "solana" | "ethereum" | "webapp" | "repo" | "trace" | "cloud";
                 /** @description Only hidden or only visible audits; both when absent */
                 hidden?: "true" | "false";
                 /** @description Repository name contains */

@@ -37,7 +37,11 @@ func cmdClaim(w *workspace, args []string) error {
 		return err
 	}
 	printJob(job)
-	if *noClone {
+	if err := writeCloudScope(w, job.Target.Cloud); err != nil {
+		return err
+	}
+	// A cloud, or a site without a snapshot, has nothing to check out.
+	if *noClone || job.CloneURL == "" {
 		return nil
 	}
 	if err := checkout(w, job); err != nil {
@@ -45,6 +49,25 @@ func cmdClaim(w *workspace, args []string) error {
 	}
 	fmt.Printf("source     %s (%s)\n", w.srcDir(), short(job.Audit.HeadSHA))
 	return nil
+}
+
+// writeCloudScope leaves a cloud job's scope beside job.json: the scope as
+// text, and the project list one id per line for a tool to loop over.
+func writeCloudScope(w *workspace, s *core.CloudScope) error {
+	if s == nil {
+		return nil
+	}
+	if err := os.WriteFile(filepath.Join(w.Home, "scope.txt"), []byte(s.Text()), 0o600); err != nil {
+		return err
+	}
+	if s.GCP == nil || len(s.GCP.Projects) == 0 {
+		return nil
+	}
+	path := filepath.Join(w.Home, filepath.FromSlash(core.CoverageProjectsFile))
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(strings.Join(s.GCP.Projects, "\n")+"\n"), 0o600)
 }
 
 // checkout clones the repo and pins it at head_sha. Private repos carry a
@@ -343,7 +366,7 @@ func cmdTemplate(w *workspace) error {
 	if err != nil {
 		return err
 	}
-	pin := core.Pin{Repo: job.Audit.Repo, Commit: job.Audit.HeadSHA, BaseSHA: job.Audit.BaseSHA}
+	pin := core.Pin{Repo: job.Audit.Repo, Commit: job.Audit.HeadSHA, BaseSHA: job.Audit.BaseSHA, Cloud: job.Target.Cloud}
 	for _, p := range job.Target.Programs {
 		pin.Programs = append(pin.Programs, core.ProgramPin{ID: p.ID, Slot: p.LastDeploySlot, BytecodeSHA256: p.BytecodeSHA256, Match: p.VerifiedBuild})
 	}
@@ -352,6 +375,9 @@ func cmdTemplate(w *workspace) error {
 	doc := core.ExampleDocument(pin)
 	doc.Report.AuditID = job.Audit.ID
 	doc.Findings[0].Location.ProgramID = firstProgram(job)
+	if job.Target.Cloud != nil {
+		core.CloudExample(&doc.Findings[0])
+	}
 	b, _ := json.MarshalIndent(doc, "", "  ")
 	fmt.Println(string(b))
 	return nil
@@ -367,14 +393,22 @@ func printJob(job api.Job) {
 	for _, l := range job.Lessons {
 		fmt.Printf("lesson     #%02d %s  %s %s -> %s  %q  (%s)\n", l.Ordinal, l.Title, l.Kind, l.From, l.To, l.Reason, l.By)
 	}
-	fmt.Printf("repo       %s @ %s (%s)\n", a.Repo, short(a.HeadSHA), a.Coverage)
+	if job.Target.Cloud != nil {
+		fmt.Printf("target     %s\n", a.Repo)
+	} else {
+		fmt.Printf("repo       %s @ %s (%s)\n", a.Repo, short(a.HeadSHA), a.Coverage)
+	}
 	if a.BaseSHA != "" {
 		fmt.Printf("base       %s\n", short(a.BaseSHA))
 	}
 	for _, p := range job.Target.Programs {
 		fmt.Printf("program    %s  slot %d  %s  %s\n", p.ID, p.LastDeploySlot, short(p.BytecodeSHA256), p.VerifiedBuild)
 	}
-	fmt.Printf("scope      %d files, %d lines\n", len(a.Scope.Files), a.Scope.Lines)
+	if c := job.Target.Cloud; c != nil {
+		fmt.Printf("\n%s\n", c.Text())
+	} else {
+		fmt.Printf("scope      %d files, %d lines\n", len(a.Scope.Files), a.Scope.Lines)
+	}
 	fmt.Printf("state      %s", a.State)
 	if a.ETAAt != nil {
 		fmt.Printf("  eta %s", a.ETAAt.UTC().Format(time.RFC3339))

@@ -365,7 +365,7 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref, visualSr
                           ))}
                         </FactGroup>
                       )}
-                      {(f.location.program_id || f.location.package || f.location.instruction || placeOf(f.location).url) && (
+                      {(f.location.program_id || f.location.package || f.location.instruction || f.location.account || placeOf(f.location).url) && (
                         <FactGroup label="scope" dense>
                           {/* A trace is about a wallet, a contract, a group: its scope is
                               that subject and its chain, never the explorer it was read on. */}
@@ -382,6 +382,11 @@ export function ReportBody({ report, onStatus, onSeverity, surfaceHref, visualSr
                           {placeOf(f.location).url && !f.location.chain && !f.location.subject && (
                             <FactRow kind="host" dense>
                               <StateBadge state="neutral" className="h-5 px-1.5 text-[10.5px]" tip={placeOf(f.location).url}>{hostOf(placeOf(f.location).url)}</StateBadge>
+                            </FactRow>
+                          )}
+                          {f.location.account && (
+                            <FactRow kind="account" dense>
+                              <StateBadge state="neutral" className="h-5 px-1.5 text-[10.5px]" tip={f.location.resource || undefined}>{f.location.account}</StateBadge>
                             </FactRow>
                           )}
                           {f.location.instruction && (

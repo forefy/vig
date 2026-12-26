@@ -3,7 +3,7 @@ import { chainWords } from '@/lib/chain'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Helmet } from 'react-helmet-async'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Plus } from 'lucide-react'
 import { api } from '@/api/client'
 import { $api } from '@/api/hooks'
 import { useMe } from '@/features/auth/useMe'
@@ -16,6 +16,9 @@ import { Tree, collectFiles, autoSelection } from './Tree'
 import { ProgramCard } from '@/adapters/solana/ProgramCard'
 import { ContractCard } from '@/adapters/ethereum/ContractCard'
 import { SiteCard } from '@/adapters/webapp/SiteCard'
+import { CloudFields } from '@/adapters/cloud/CloudFields'
+import { cloudBody, cloudValid, emptyCloud, type CloudDraft } from '@/adapters/cloud/scope'
+import { ListField, Section } from './fields'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -139,6 +142,10 @@ export function NewAudit() {
   const pathField = scopeStep?.fields?.find((f) => f.key === 'paths')
   const hostRe = reOf(hostField?.pattern, /^[a-z0-9.-]+$/)
   const pathRe = reOf(pathField?.pattern, /^\//)
+  // A cloud step is the whole target: the accounts and projects a
+  // read-only grant reaches, with nothing to clone and nothing to fetch.
+  const cloudStep = useMemo(() => adapter.data?.steps?.find((s) => s.key === 'cloud'), [adapter.data])
+  const isCloud = !!cloudStep
   const programsStep = useMemo(() => adapter.data?.steps?.find((s) => s.key === 'programs'), [adapter.data])
   const chainField = programsStep?.fields?.find((f) => f.key === 'chain')
   const idField = programsStep?.fields?.find((f) => f.key === 'program_ids')
@@ -170,6 +177,8 @@ export function NewAudit() {
   const [hosts, setHosts] = useState<string[]>(d.hosts ?? [])
   const [paths, setPaths] = useState<string[]>(d.paths ?? [])
   const [savingScope, setSavingScope] = useState(false)
+  // cloud
+  const [cloud, setCloud] = useState<CloudDraft>(d.cloud ?? emptyCloud)
   const [target, setTarget] = useState<Target | null>(d.target ?? null)
   const [resolving, setResolving] = useState(false)
   // The inputs the current target was resolved from; anything else is stale.
@@ -214,11 +223,12 @@ export function NewAudit() {
       base_url: baseUrl,
       hosts,
       paths,
+      cloud,
       target,
       programs,
       selected: [...selected],
     })
-  }, [userId, step, kind, coverage, sourceKind, sourcePid, chain, repoUrl, installationId, installRepo, selector, revision, base, baseUrl, hosts, paths, target, programs, selected])
+  }, [userId, step, kind, coverage, sourceKind, sourcePid, chain, repoUrl, installationId, installRepo, selector, revision, base, baseUrl, hosts, paths, cloud, target, programs, selected])
 
   const selectedLines = useMemo(() => {
     if (!tree) return 0
@@ -328,6 +338,27 @@ export function NewAudit() {
     setTarget(res.data)
     return true
   }, [target, originHost, hosts, paths])
+
+  // The cloud target is written when the step is left, so the review shows
+  // what the backend keeps; unchanged answers keep the target they made.
+  const cloudKey = `cloud|${JSON.stringify(cloudBody(cloud))}`
+  const saveCloud = useCallback(async () => {
+    if (target?.cloud && resolvedKey === cloudKey) return true
+    setResolving(true)
+    const res = await api.POST('/v1/targets', { body: { adapter: adapterKey, cloud: cloudBody(cloud) } })
+    setResolving(false)
+    if (!res.data) {
+      toast.error(problem(res.error) ?? 'Could not save the scope')
+      return false
+    }
+    setTarget(res.data)
+    setResolvedKey(cloudKey)
+    setPrograms([])
+    setPending([])
+    setTree(null)
+    setSelected(new Set())
+    return true
+  }, [target, resolvedKey, cloudKey, adapterKey, cloud, setTree, setSelected])
 
   // Typing is the trigger: a valid program id is looked up, and a valid source
   // is resolved, each after a short pause. Continue only moves on.
@@ -444,7 +475,7 @@ export function NewAudit() {
 
   // A restored draft parked on scope or review has no tree in storage. A
   // restored selection is kept; an empty one takes the tree's own.
-  const needsTree = !isSite && (stepKey === 'scope' || stepKey === 'review') && !!target && !tree
+  const needsTree = !isSite && !isCloud && (stepKey === 'scope' || stepKey === 'review') && !!target && !tree
   const hasSelection = selected.size > 0
   useEffect(() => {
     if (!needsTree) return
@@ -456,7 +487,7 @@ export function NewAudit() {
     if (!target) return
     setQueueing(true)
     const res = await api.POST('/v1/audits', {
-      body: isSite
+      body: isSite || isCloud
         ? { target_id: target.id, coverage: 'full', program_ids: [], files: [] }
         : { target_id: target.id, coverage, base_sha: coverage === 'diff' ? base.trim() || undefined : undefined, program_ids: programs.map((x) => x.id), files: [...selected] },
     })
@@ -481,7 +512,8 @@ export function NewAudit() {
         repo: target.repo,
         commit: target.revision.commit,
         base_sha: !isSite && coverage === 'diff' && base.trim() ? base.trim() : undefined,
-        programs: isSite ? [] : programs.map((x) => ({ id: x.id, slot: x.last_deploy_slot ?? 0, match: x.verified_build, bytecode_sha256: x.bytecode_sha256 ?? '' })),
+        cloud: target.cloud,
+        programs: isSite || isCloud ? [] : programs.map((x) => ({ id: x.id, slot: x.last_deploy_slot ?? 0, match: x.verified_build, bytecode_sha256: x.bytecode_sha256 ?? '' })),
       }
     : null
   // The scope a site is pinned to, as the backend will write it: every host
@@ -716,6 +748,8 @@ export function NewAudit() {
               </>
             )}
 
+            {stepKey === 'cloud' && <CloudFields step={cloudStep} value={cloud} onChange={setCloud} />}
+
             {stepKey === 'scope' && isSite && target && (
               <>
                 <ListField
@@ -860,7 +894,21 @@ export function NewAudit() {
               </div>
             )}
 
-            {stepKey === 'review' && target && pin && !isSite && (
+            {stepKey === 'review' && target?.cloud && pin && (
+              <div className="flex flex-col gap-6">
+                <div className="rounded-md border border-border px-4 py-3">
+                  <Pin pin={pin} adapter={adapterKey} />
+                </div>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                  <Stat label="aws accounts" value={(target.cloud.aws?.accounts ?? []).length} />
+                  <Stat label="gcp projects" value={target.cloud.gcp?.projects?.length || (target.cloud.gcp?.organization ? 'all' : 0)} />
+                  <Stat label="cost" value={costKind === 'slot' ? 'slot' : '1'} hint={costKind === 'slot' ? 'today' : 'credit'} tone={canRun ? undefined : 'warn'} />
+                  <Stat label="eta" value="24h" />
+                </div>
+              </div>
+            )}
+
+            {stepKey === 'review' && target && pin && !isSite && !isCloud && (
               <div className="flex flex-col gap-6">
                 <div className="rounded-md border border-border px-4 py-3">
                   <Pin pin={pin} adapter={adapterKey} />
@@ -907,6 +955,16 @@ export function NewAudit() {
                 {resolving ? <Mark size={16} className="animate-[spin_6s_linear_infinite]" /> : null} Continue <ArrowRight className="size-4" />
               </Button>
             )}
+            {stepKey === 'cloud' && (
+              <Button
+                disabled={resolving || !cloudValid(cloud, cloudStep)}
+                onClick={async () => {
+                  if (await saveCloud()) setStep(step + 1)
+                }}
+              >
+                {resolving ? <Mark size={16} className="animate-[spin_6s_linear_infinite]" /> : null} Review <ArrowRight className="size-4" />
+              </Button>
+            )}
             {stepKey === 'programs' && (
               <Button
                 disabled={!target || fetching || pending.length > 0}
@@ -935,7 +993,7 @@ export function NewAudit() {
             )}
             {stepKey === 'review' &&
               (canRun ? (
-                <Button disabled={queueing || (!isSite && (overCap || !tree))} onClick={() => void queue()}>
+                <Button disabled={queueing || (isCloud ? !target?.cloud : !isSite && (overCap || !tree))} onClick={() => void queue()}>
                   {queueing ? <Mark size={16} className="animate-[spin_6s_linear_infinite]" /> : null} Queue audit <ArrowRight className="size-4" />
                 </Button>
               ) : (
@@ -953,7 +1011,13 @@ export function NewAudit() {
             <dl className="flex flex-col gap-2 border-t border-border pt-4 text-xs">
               <Row k="target" v={card?.label ?? '-'} />
               {hasCoverage && <Row k="coverage" v={coverage} />}
-              {isSite ? (
+              {isCloud ? (
+                <>
+                  <Row k="aws accounts" v={String(cloud.awsAccounts.length)} />
+                  <Row k="gcp projects" v={cloud.gcpProjects.length ? String(cloud.gcpProjects.length) : cloud.gcpOrganization.trim() ? 'all' : '0'} />
+                  <Row k="access" v="read-only" />
+                </>
+              ) : isSite ? (
                 <>
                   <Row k="site" v={originHost || '-'} />
                   <Row k="snapshot" v={target?.revision.commit ? `${target.repo} ${short(target.revision.commit, 7, 0)}` : 'none · live only'} />
@@ -1050,95 +1114,6 @@ function ProgramRail({
           )
         })}
       </ul>
-    </div>
-  )
-}
-
-// A list the customer writes: a fixed first entry when there is one, the
-// entries added so far with a remove mark, and the input that adds one.
-// Membership is the whole control; what an entry is reads from its badge.
-function ListField({
-  label,
-  fixed,
-  fixedWord,
-  itemWord,
-  emptyWord,
-  items,
-  placeholder,
-  valid,
-  normalize,
-  onChange,
-}: {
-  label: string
-  fixed?: string
-  fixedWord?: string
-  itemWord: string
-  emptyWord?: string
-  items: string[]
-  placeholder: string
-  valid: (v: string) => boolean
-  normalize: (v: string) => string
-  onChange: (items: string[]) => void
-}) {
-  const [draft, setDraft] = useState('')
-  const value = normalize(draft)
-  const ok = value !== '' && valid(value) && !items.includes(value)
-  function add() {
-    if (!ok) return
-    onChange([...items, value])
-    setDraft('')
-  }
-  return (
-    <Section label={label}>
-      <ul className="flex flex-col gap-0.5 rounded-md border border-border bg-card p-1.5">
-        {fixed && (
-          <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded px-2 py-1.5 font-mono text-[12.5px]">
-            <span className="truncate">{fixed}</span>
-            <StateBadge state="ok">{fixedWord}</StateBadge>
-          </li>
-        )}
-        {items.map((x) => (
-          <li key={x} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded px-2 py-1 font-mono text-[12.5px] hover:bg-accent/40">
-            <span className="truncate">{x}</span>
-            <StateBadge state="neutral">{itemWord}</StateBadge>
-            <Button size="icon-xs" variant="ghost" onClick={() => onChange(items.filter((y) => y !== x))} aria-label={`Remove ${x}`}>
-              <X className="size-3.5" />
-            </Button>
-          </li>
-        ))}
-        {!fixed && items.length === 0 && emptyWord && (
-          <li className="px-2 py-1.5">
-            <StateBadge state="neutral">{emptyWord}</StateBadge>
-          </li>
-        )}
-      </ul>
-      <div className="flex gap-2">
-        <Input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={placeholder}
-          spellCheck={false}
-          aria-label={label}
-          className={cn('h-10 font-mono', draft && !ok && 'border-bad')}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
-            e.preventDefault()
-            add()
-          }}
-        />
-        <Button className="h-10" disabled={!ok} onClick={add}>
-          <Plus className="size-4" /> Add
-        </Button>
-      </div>
-    </Section>
-  )
-}
-
-function Section({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="label-caps">{label}</span>
-      {children}
     </div>
   )
 }

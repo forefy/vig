@@ -7,6 +7,7 @@ export type ChainWords = {
   web: boolean
   repo: boolean
   trace: boolean
+  cloud: boolean
   program: string
   programs: string
   instruction: string
@@ -42,16 +43,19 @@ export function chainWords(adapter: Adapter): ChainWords {
   // A trace follows an incident on public chains: its places are explorer
   // pages, and its findings are discoveries, not flaws.
   const trace = adapter === 'trace'
+  // A cloud's places are resources in accounts, read under a grant.
+  const cloud = adapter === 'cloud'
   return {
     evm,
     web,
     repo,
     trace,
+    cloud,
     chain: trace ? { use: 'already known', expected: 'what is new', impact: 'what it opens', fix: 'recommendation' } : { use: 'normal use', expected: 'expected', impact: 'impact', fix: 'fix' },
-    program: trace ? 'subject' : web ? 'host' : evm ? 'contract' : repo ? 'package' : 'program',
-    programs: trace ? 'subjects' : web ? 'hosts' : evm ? 'contracts' : repo ? 'packages' : 'programs',
-    instruction: web ? 'route' : evm || repo ? 'function' : 'instruction',
-    instructions: web ? 'routes' : evm || repo ? 'functions' : 'instructions',
+    program: cloud ? 'account' : trace ? 'subject' : web ? 'host' : evm ? 'contract' : repo ? 'package' : 'program',
+    programs: cloud ? 'accounts' : trace ? 'subjects' : web ? 'hosts' : evm ? 'contracts' : repo ? 'packages' : 'programs',
+    instruction: cloud ? 'resource' : web ? 'route' : evm || repo ? 'function' : 'instruction',
+    instructions: cloud ? 'resources' : web ? 'routes' : evm || repo ? 'functions' : 'instructions',
     account: web ? 'parameter' : repo ? 'sink' : 'account',
     accounts: web ? 'parameters' : repo ? 'sinks' : 'accounts',
     height: evm ? 'block' : 'slot',
@@ -60,7 +64,7 @@ export function chainWords(adapter: Adapter): ChainWords {
     calls: evm ? 'calls out' : 'cpi',
     hash: evm ? 'keccak' : 'sha256',
     idl: evm ? 'ABI' : 'IDL',
-    stageVerified: evm ? 'Contracts verified' : 'Programs verified',
+    stageVerified: cloud ? 'Access verified' : evm ? 'Contracts verified' : 'Programs verified',
     recorded: evm ? 'contracts recorded' : 'programs recorded',
     drift: evm ? 'contract changed' : 'program changed',
     // Who can reach a finding, least to most privileged, in the words of
@@ -74,13 +78,13 @@ export function chainWords(adapter: Adapter): ChainWords {
       internal: web ? 'backend insider' : 'insider',
       contributor: 'code contributor',
       pipeline: repo ? 'CI action' : 'CI pipeline',
-      any_signer: web ? 'any session' : evm ? 'any account' : 'any signer',
-      account_owner: web ? 'account member' : evm ? 'position owner' : 'account owner',
+      any_signer: cloud ? 'any identity' : web ? 'any session' : evm ? 'any account' : 'any signer',
+      account_owner: web || cloud ? 'account member' : evm ? 'position owner' : 'account owner',
       api_key: 'API key holder',
       internal_network: 'internal network',
       admin: web ? 'account admin' : 'admin',
-      upgrade_authority: web ? 'platform operator' : evm ? 'upgrade admin' : 'upgrade authority',
-      other_program: web ? 'another service' : evm ? 'other contract' : 'other program',
+      upgrade_authority: cloud ? 'organization admin' : web ? 'platform operator' : evm ? 'upgrade admin' : 'upgrade authority',
+      other_program: web || cloud ? 'another service' : evm ? 'other contract' : 'other program',
       none: 'no one',
     },
     class: {

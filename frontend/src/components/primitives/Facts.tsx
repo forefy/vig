@@ -16,11 +16,13 @@ export function FactGroup({ label, dense, children }: { label: string; dense?: b
   )
 }
 
-export function FactRow({ kind, dense, children }: { kind?: string; dense?: boolean; children: React.ReactNode }) {
+// Fill keeps a long value beside its kind, wrapping inside its own column
+// instead of dropping under the label.
+export function FactRow({ kind, dense, fill, children }: { kind?: string; dense?: boolean; fill?: boolean; children: React.ReactNode }) {
   return (
     <li className={cn('flex flex-wrap gap-x-3 gap-y-1', dense ? 'items-center gap-x-1.5' : 'items-baseline')}>
       <span className={cn('label-caps shrink-0 text-faint', dense ? 'text-[9.5px]' : 'w-[4.5rem]')}>{kind}</span>
-      <div className={cn('flex min-w-0', dense ? 'items-center' : 'flex-col gap-1')}>{children}</div>
+      <div className={cn('flex min-w-0', dense ? 'items-center' : 'flex-col gap-1', fill && 'flex-1')}>{children}</div>
     </li>
   )
 }

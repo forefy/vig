@@ -1,3 +1,4 @@
+import { cloudPlaces } from '@/adapters/cloud/scope'
 import { useParams } from 'react-router'
 import { Seo } from '@/components/primitives/Seo'
 import { $api } from '@/api/hooks'
@@ -31,7 +32,7 @@ export function PublicReport() {
   }
   const s = r.document.report.summary
   const title = `${r.document.report.pin.repo} audit`
-  const pinned = r.adapter === 'webapp' ? '' : ` Pinned to ${r.document.report.pin.commit.slice(0, 7)}.`
+  const pinned = r.adapter === 'webapp' || r.adapter === 'cloud' ? '' : ` Pinned to ${r.document.report.pin.commit.slice(0, 7)}.`
   const desc = `${s.critical} critical, ${s.high} high, ${s.medium} medium, ${s.low} low.${pinned}`
   return (
     <div className="mx-auto max-w-[1200px] px-6 pb-20 md:px-10">
@@ -40,7 +41,7 @@ export function PublicReport() {
         <span className="label-caps">audit report · {fmtDate(r.published_at)}</span>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="font-mono text-2xl">{r.document.report.pin.repo}<Revisions report={r} className="ml-3 align-middle" /></h1>
-          <ExportDialog target={{ slug }} repo={r.document.report.pin.repo} components={(r.document.report.pin.programs ?? []).length + (r.document.report.pin.repos ?? []).length} {...view} />
+          <ExportDialog target={{ slug }} repo={r.document.report.pin.repo} components={(r.document.report.pin.programs ?? []).length + (r.document.report.pin.repos ?? []).length + cloudPlaces(r.document.report.pin.cloud)} {...view} />
         </div>
         <Pin pin={r.document.report.pin} adapter={r.adapter} findings={r.document.findings ?? []} />
         <MethodsStrip methods={r.document.report.methods} />

@@ -350,6 +350,8 @@ func Render(r Report) ([]byte, error) {
 		one, many = "contract", "contracts"
 	case "webapp":
 		one, many = "repo", "repos"
+	case "cloud":
+		one, many = "in scope", "in scope"
 	}
 	x += cv.text(pinFace, x, y, fmt.Sprintf("%d %s", r.Programs, plural(r.Programs, one, many)), Muted)
 	x += cv.text(pinFace, x, y, "  ·  ", Pending)
@@ -424,6 +426,8 @@ func matchWord(m string) (string, color.NRGBA) {
 		return "mismatch", Bad
 	case "live":
 		return "live site", OK
+	case "read_only":
+		return "read-only", OK
 	default:
 		return "unverified", Pending
 	}

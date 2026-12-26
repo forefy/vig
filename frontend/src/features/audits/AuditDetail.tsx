@@ -87,8 +87,7 @@ export function AuditDetail({ view = 'timeline' }: { view?: 'timeline' | 'surfac
       <PageHeader eyebrow="audit" title={<span className="font-mono">{a.repo}</span>} className="mb-0 border-b-0 pb-5">
         <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-xs text-muted-foreground">
           <span>
-            {a.base_sha ? `${short(a.base_sha, 7, 0)}..` : ''}
-            {short(a.head_sha, 7, 0)}
+            {a.adapter === 'cloud' ? 'read-only' : `${a.base_sha ? `${short(a.base_sha, 7, 0)}..` : ''}${short(a.head_sha, 7, 0)}`}
           </span>
           <span>{a.coverage}</span>
           {(a.program_ids ?? []).map((p) => (
@@ -143,7 +142,7 @@ export function AuditDetail({ view = 'timeline' }: { view?: 'timeline' | 'surfac
             {a.scope.lines ? (
               <Stat label="scope" value={a.scope.lines.toLocaleString('en-US')} hint={`${(a.scope.files ?? []).length} files`} />
             ) : (
-              <Stat label="scope" value={(a.scope.files ?? []).length.toLocaleString('en-US')} hint="paths" />
+              <Stat label="scope" value={(a.scope.files ?? []).length.toLocaleString('en-US')} hint={a.adapter === 'cloud' ? 'accounts and projects' : 'paths'} />
             )}
             <Stat
               label="cost"

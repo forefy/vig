@@ -19,16 +19,17 @@ import (
 
 type createTargetIn struct {
 	Body struct {
-		Adapter        string   `json:"adapter" doc:"An adapter key from /v1/adapters"`
-		BaseURL        string   `json:"base_url,omitempty" format:"uri" doc:"For a site, the origin the audit is about: scheme and host"`
-		Hosts          []string `json:"hosts,omitempty" doc:"For a site, the hosts the review may probe; the origin's host is always among them"`
-		Paths          []string `json:"paths,omitempty" doc:"For a site, the path prefixes the review may walk on every scoped host"`
-		SourceKind     string   `json:"source_kind,omitempty" enum:"public,installation" doc:"Where the repository comes from; a site without one leaves it out"`
-		RepoURL        string   `json:"repo_url,omitempty"`
-		InstallationID string   `json:"installation_id,omitempty"`
-		Repo           string   `json:"repo,omitempty" doc:"owner/name when using an installation"`
-		Selector       string   `json:"selector,omitempty" enum:"branch,tag,commit"`
-		Revision       string   `json:"revision,omitempty"`
+		Adapter        string           `json:"adapter" doc:"An adapter key from /v1/adapters"`
+		BaseURL        string           `json:"base_url,omitempty" format:"uri" doc:"For a site, the origin the audit is about: scheme and host"`
+		Hosts          []string         `json:"hosts,omitempty" doc:"For a site, the hosts the review may probe; the origin's host is always among them"`
+		Paths          []string         `json:"paths,omitempty" doc:"For a site, the path prefixes the review may walk on every scoped host"`
+		Cloud          *core.CloudScope `json:"cloud,omitempty" doc:"For a cloud, the accounts and projects a read-only grant reaches; names only, never a credential"`
+		SourceKind     string           `json:"source_kind,omitempty" enum:"public,installation" doc:"Where the repository comes from; a site without one and a cloud leave it out"`
+		RepoURL        string           `json:"repo_url,omitempty"`
+		InstallationID string           `json:"installation_id,omitempty"`
+		Repo           string           `json:"repo,omitempty" doc:"owner/name when using an installation"`
+		Selector       string           `json:"selector,omitempty" enum:"branch,tag,commit"`
+		Revision       string           `json:"revision,omitempty"`
 	}
 }
 
@@ -142,9 +143,13 @@ func (d *Deps) createTarget(ctx context.Context, in *createTargetIn) (*body[Targ
 		return nil, huma.Error400BadRequest("unknown adapter " + in.Body.Adapter)
 	}
 	// The adapter's steps say what a target is: a site step makes it a
-	// live origin (handlers_sites.go), a source step a repository.
+	// live origin (handlers_sites.go), a cloud step accounts and projects
+	// (handlers_cloud.go), a source step a repository.
 	if hasStep(adapter, StepSite) {
 		return d.createSiteTarget(ctx, u, adapter, in)
+	}
+	if hasStep(adapter, StepCloud) {
+		return d.createCloudTarget(ctx, u, adapter, in)
 	}
 	if in.Body.SourceKind == "" {
 		return nil, huma.Error400BadRequest("source_kind is required")
@@ -448,6 +453,11 @@ func ownershipMessageFresh(msg string, now time.Time) bool {
 // checkout returns the cached clone of a target, fetching it when needed.
 // A private source mints an installation token only on a cache miss.
 func (d *Deps) checkout(ctx context.Context, t store.Target) (string, error) {
+	// A cloud, or a site without a snapshot, has no source; its name must
+	// never be asked of GitHub as if it were a repository.
+	if t.CommitSHA == "" {
+		return "", huma.Error409Conflict("target has no source")
+	}
 	if err := d.sourceReady(); err != nil {
 		return "", err
 	}

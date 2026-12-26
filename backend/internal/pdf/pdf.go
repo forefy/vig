@@ -113,14 +113,14 @@ var severityOrder = []core.Severity{core.SeverityCritical, core.SeverityHigh, co
 // ---------- the chain's words (frontend/src/lib/chain.ts) ----------
 
 type words struct {
-	web                  bool
+	web, cloud           bool
 	program, instruction string
 	height               string
 	exploitable          map[core.ExploitableBy]string
 }
 
 func wordsFor(adapter string) words {
-	evm, web, repo := adapter == "ethereum", adapter == "webapp", adapter == "repo"
+	evm, web, repo, cloud := adapter == "ethereum", adapter == "webapp", adapter == "repo", adapter == "cloud"
 	pick := func(w, e, r, s string) string {
 		switch {
 		case web:
@@ -132,8 +132,9 @@ func wordsFor(adapter string) words {
 		}
 		return s
 	}
-	return words{
+	w := words{
 		web:         web,
+		cloud:       cloud,
 		program:     pick("host", "contract", "package", "program"),
 		instruction: pick("route", "function", "function", "instruction"),
 		height:      pick("slot", "block", "slot", "slot"),
@@ -153,6 +154,14 @@ func wordsFor(adapter string) words {
 			"none":              "no one",
 		},
 	}
+	if cloud {
+		w.program, w.instruction = "account", "resource"
+		w.exploitable["any_signer"] = "any identity"
+		w.exploitable["account_owner"] = "account member"
+		w.exploitable["upgrade_authority"] = "organization admin"
+		w.exploitable["other_program"] = "another service"
+	}
+	return w
 }
 
 // ---------- geometry ----------
@@ -250,7 +259,7 @@ func (d *doc) footer() {
 	d.ink(faint)
 	pin := d.in.Doc.Report.Pin
 	left := pin.Repo
-	if pin.Commit != "" && !d.words.web {
+	if pin.Commit != "" && !d.words.web && !d.words.cloud {
 		left += "  " + short(pin.Commit)
 	}
 	if d.in.Revision > 1 {
@@ -767,6 +776,9 @@ func place(loc core.Location) string {
 	if url == "" && (strings.HasPrefix(strings.ToLower(loc.File), "http://") || strings.HasPrefix(strings.ToLower(loc.File), "https://")) {
 		url = loc.File
 	}
+	if loc.Resource != "" {
+		return loc.Resource
+	}
 	if url != "" {
 		return url
 	}
@@ -931,6 +943,36 @@ func size(n int64) string {
 	return fmt.Sprintf("%d B", n)
 }
 
+// shownCloud is how many accounts or projects the cover names before it
+// counts them, unless the export asked for the full scope.
+const shownCloud = 24
+
+// cloudScope sets a cloud pin: each provider's grant and what it reached.
+func (d *doc) cloudScope(s core.CloudScope) {
+	list := func(kind string, values []string) {
+		if !d.in.FullScope && len(values) > shownCloud {
+			d.fact(kind, fmt.Sprint(len(values)), fg)
+			return
+		}
+		d.fact(kind, strings.Join(values, "  "), fg)
+	}
+	if s.AWS != nil {
+		d.fact("aws role", s.AWS.Role+"  read-only", muted)
+		list("accounts", s.AWS.Accounts)
+	}
+	if s.GCP != nil {
+		if s.GCP.Organization != "" {
+			d.fact("gcp org", s.GCP.Organization, fg)
+		}
+		d.fact("roles", strings.Join(s.GCP.Roles, "  "), muted)
+		if len(s.GCP.Projects) > 0 {
+			list("projects", s.GCP.Projects)
+		} else {
+			d.fact("projects", "every project", fg)
+		}
+	}
+}
+
 // ---------- the cover ----------
 
 func (d *doc) cover() {
@@ -961,9 +1003,12 @@ func (d *doc) cover() {
 	if d.words.web {
 		repoWord = "site"
 	}
+	if d.words.cloud {
+		repoWord = "cloud"
+	}
 	d.fact(repoWord, pin.Repo, fg)
 	// A site has no commit of its own; its repositories carry theirs.
-	if pin.Commit != "" && !d.words.web {
+	if pin.Commit != "" && !d.words.web && !d.words.cloud {
 		c := pin.Commit
 		if pin.BaseSHA != "" {
 			c = pin.BaseSHA + ".." + c
@@ -971,8 +1016,11 @@ func (d *doc) cover() {
 		d.fact("commit", c, muted)
 	}
 	// A web pin is the live site; a source pin without programs is the
-	// source alone. Neither is a program missing.
-	if len(pin.Programs) == 0 {
+	// source alone. Neither is a program missing. A cloud pin is the
+	// accounts and projects the grant reached.
+	if pin.Cloud != nil {
+		d.cloudScope(*pin.Cloud)
+	} else if len(pin.Programs) == 0 && !d.words.cloud {
 		d.SetX(margin + 18)
 		if d.words.web {
 			d.badge("live site", neutral)
@@ -1356,6 +1404,9 @@ func (d *doc) finding(f core.Finding) {
 	if u := webURL(loc); u != "" {
 		items = append(items, chip{kind: "host", text: hostOf(u), tone: neutral})
 	}
+	if loc.Account != "" {
+		items = append(items, chip{kind: "account", text: loc.Account, tone: neutral})
+	}
 	if loc.Instruction != "" {
 		items = append(items, chip{kind: d.words.instruction, text: loc.Instruction, tone: neutral})
 	}
@@ -1485,7 +1536,7 @@ func (d *doc) finding(f core.Finding) {
 	}
 	steps := []core.Site{{Location: f.Location, Snippet: f.Snippet}}
 	steps = append(steps, f.Sites...)
-	hasCode := f.Snippet != nil || len(f.Sites) > 0 || webURL(f.Location) != ""
+	hasCode := f.Snippet != nil || len(f.Sites) > 0 || webURL(f.Location) != "" || f.Location.Resource != ""
 	if hasCode {
 		word := "code"
 		if f.SitesKind != "" && len(f.Sites) > 0 {

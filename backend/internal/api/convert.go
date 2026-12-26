@@ -80,6 +80,10 @@ func (d *Deps) toTarget(ctx context.Context, t store.Target) (Target, error) {
 		// A site has no checkout to read declared ids from.
 		out.Scanned = true
 		out.Declared = []DeclaredID{}
+	} else if d.isCloud(t) {
+		out.Cloud = t.Cloud
+		out.Scanned = true
+		out.Declared = []DeclaredID{}
 	} else {
 		out.Declared, out.Scanned = d.declaredIDs(ctx, t)
 	}

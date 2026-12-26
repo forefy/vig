@@ -304,6 +304,10 @@ func (d *Deps) mountOG(r chi.Router) {
 		if rep.Adapter == "webapp" {
 			in.Commit, in.Programs, in.Match = "", len(rep.Pin.Repos), "live"
 		}
+		// A cloud's line is how many accounts and projects were read.
+		if rep.Pin.Cloud != nil {
+			in.Commit, in.Programs, in.Match = "", len(rep.Pin.Cloud.Places()), "read_only"
+		}
 		img, err := og.Render(in)
 		if err != nil {
 			writeProblem(w, r, http.StatusInternalServerError, "render failed")

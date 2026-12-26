@@ -145,7 +145,7 @@ type TreeNode struct {
 // Preflight is the deterministic scan: panel facts, tree, lines, advisories
 // and what the source declares.
 type Preflight struct {
-	Adapter    string              `json:"adapter,omitempty" enum:"solana,ethereum,webapp,repo,trace" doc:"The adapter that read the checkout"`
+	Adapter    string              `json:"adapter,omitempty" enum:"solana,ethereum,webapp,repo,trace,cloud" doc:"The adapter that read the checkout"`
 	Panels     []VerificationPanel `json:"panels"`
 	Tree       []TreeNode          `json:"tree"`
 	Lines      int                 `json:"lines" doc:"Lines in the auto-selected scope"`

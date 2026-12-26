@@ -48,10 +48,10 @@ export function facetsOf(findings: Finding[], words: ChainWords): Facet[] {
     facet('tool', 'tool', (f) => f.evidence?.tool ?? 'none', (v) => v),
     // A web finding's place is its endpoint: the host and the route are
     // what the reader folds by, with ids folded out of the route.
-    facet(words.instruction, words.instruction, (f) => (words.web ? routeOf(placeOf(f.location).url) : f.location.instruction ?? 'none'), (v) => (words.web ? shortRoute(v) : v)),
+    facet(words.instruction, words.instruction, (f) => (words.cloud ? f.location.resource ?? 'none' : words.web ? routeOf(placeOf(f.location).url) : f.location.instruction ?? 'none'), (v) => (words.web ? shortRoute(v) : v)),
     ...(words.web ? [facet('method', 'method', (f) => methodOf(f), (v) => v)] : []),
     facet('file', 'file', (f) => placeOf(f.location).file || 'none', (v) => (v === 'none' ? 'no source' : fileWord(v))),
-    facet(words.program, words.program, (f) => (words.trace ? f.location.subject ?? 'none' : words.web ? hostOf(placeOf(f.location).url) : f.location.program_id ?? 'none'), (v) => (words.web || words.trace || v.length <= 12 ? v : `${v.slice(0, 6)}…${v.slice(-4)}`)),
+    facet(words.program, words.program, (f) => (words.cloud ? f.location.account ?? 'none' : words.trace ? f.location.subject ?? 'none' : words.web ? hostOf(placeOf(f.location).url) : f.location.program_id ?? 'none'), (v) => (words.web || words.trace || words.cloud || v.length <= 12 ? v : `${v.slice(0, 6)}…${v.slice(-4)}`)),
     facet('sites', 'sites', (f) => ((f.sites ?? []).length > 0 ? 'several' : 'one'), (v) => v, ['one', 'several']),
     facet('exploit path', 'exploit path', (f) => (f.exploit_path || f.exploit_path_withheld ? 'yes' : 'no'), (v) => v, ['yes', 'no']),
   ].filter((g) => g.values.length > 1)

@@ -52,7 +52,7 @@ export function Pin({ pin, adapter, findings }: { pin: PinT; adapter?: string; f
   return (
     <FactGroup label="scope">
         {pin.repo && (
-          <FactRow kind={words.web ? 'site' : words.trace ? 'incident' : 'repo'}>
+          <FactRow kind={words.cloud ? 'cloud' : words.web ? 'site' : words.trace ? 'incident' : 'repo'}>
             <Copy value={pin.repo} className="break-all text-foreground">{pin.repo}</Copy>
             {/* Named, like the program's slot below it: a bare forty
                 characters of hex says nothing about what it pins. */}
@@ -65,7 +65,7 @@ export function Pin({ pin, adapter, findings }: { pin: PinT; adapter?: string; f
                 <Copy value={pin.commit} className="break-all">{pin.commit}</Copy>
               </span>
             )}
-            {pin.commit && !words.web && !words.trace && (
+            {pin.commit && !words.web && !words.trace && !words.cloud && (
               <span className="flex flex-wrap items-center gap-x-1.5 font-mono text-xs text-faint">
                 commit
                 <Copy value={pin.commit} className="break-all">
@@ -76,7 +76,8 @@ export function Pin({ pin, adapter, findings }: { pin: PinT; adapter?: string; f
             )}
           </FactRow>
         )}
-        {(pin.programs ?? []).length === 0 && adapter !== 'trace' && (
+        {pin.cloud && <CloudRows scope={pin.cloud} />}
+        {(pin.programs ?? []).length === 0 && !words.trace && !words.cloud && (
           <FactRow>
             {/* A webapp pin is the live site; programs were never the
                 subject, so the absence is not a downgrade to state. A trace
@@ -106,6 +107,52 @@ export function Pin({ pin, adapter, findings }: { pin: PinT; adapter?: string; f
           </FactRow>
         )}
     </FactGroup>
+  )
+}
+
+// How many accounts or projects stand on the page before the rest fold.
+const shownIds = 12
+
+// A cloud pin: each provider's grant, then what it reached.
+function CloudRows({ scope }: { scope: components['schemas']['CloudScope'] }) {
+  const { aws, gcp } = scope
+  return (
+    <>
+      {aws && (
+        <FactRow kind="aws" fill>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Copy value={aws.role} className="break-all">{aws.role}</Copy>
+            <StateBadge state="ok">read-only</StateBadge>
+          </span>
+          <Ids ids={aws.accounts ?? []} word="accounts" />
+        </FactRow>
+      )}
+      {gcp && (
+        <FactRow kind="gcp" fill>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {gcp.organization && <Copy value={gcp.organization} className="break-all">{gcp.organization}</Copy>}
+            {(gcp.roles ?? []).map((r) => <StateBadge key={r} state="ok">{r}</StateBadge>)}
+          </span>
+          {(gcp.projects ?? []).length > 0 ? <Ids ids={gcp.projects ?? []} word="projects" /> : <StateBadge state="neutral" className="w-fit">every project</StateBadge>}
+        </FactRow>
+      )}
+    </>
+  )
+}
+
+function Ids({ ids, word }: { ids: string[]; word: string }) {
+  const [open, setOpen] = useState(false)
+  const shown = open || ids.length <= shownIds + 1 ? ids : ids.slice(0, shownIds)
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Copy value={ids.join('\n')} className="text-faint">{ids.length} {word}</Copy>
+      {shown.map((id) => <span key={id} className="font-mono text-xs text-foreground">{id}</span>)}
+      {shown.length < ids.length && (
+        <button type="button" onClick={() => setOpen(true)} className="rounded-sm outline-none hover:text-foreground focus-visible:text-foreground">
+          <StateBadge state="neutral">{ids.length - shown.length} others</StateBadge>
+        </button>
+      )}
+    </span>
   )
 }
 

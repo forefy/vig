@@ -59,12 +59,20 @@ var exhaustionTrace = []ExhaustionItem{
 	{"innocent", "the innocent explanation was tested and what it would look like is written down"},
 }
 
+// A cloud is read under a grant: what the policies add up to, and where
+// else the same mistake sits, stand beside the common items.
+var exhaustionCloud = []ExhaustionItem{
+	{"effective", "effective access worked out with every policy that applies: identity, resource, boundary, organization, deny"},
+	{"elsewhere", "the same resource or policy looked for in every other account, project and region in scope"},
+}
+
 var exhaustionCode = []ExhaustionItem{
 	{"callers", "every caller of the function, tests and tooling included"},
 }
 
 // placeKind says what kind of thing the finding sits on: web (an
-// endpoint), chain (a program), trace (pages of a public chain) or code.
+// endpoint), chain (a program), trace (pages of a public chain), cloud (a
+// resource in an account) or code.
 func (f Finding) placeKind() string {
 	if f.Location.Chain != "" {
 		return "trace"
@@ -73,6 +81,9 @@ func (f Finding) placeKind() string {
 		if s.Location.Chain != "" {
 			return "trace"
 		}
+	}
+	if f.Location.Resource != "" {
+		return "cloud"
 	}
 	if f.Location.URL != "" {
 		return "web"
@@ -104,6 +115,8 @@ func ExhaustionItems(f Finding) []ExhaustionItem {
 	switch kind {
 	case "web":
 		out = append(out, exhaustionWeb...)
+	case "cloud":
+		out = append(out, exhaustionCloud...)
 	case "chain":
 		out = append(out, exhaustionChain...)
 	default:
